@@ -6,7 +6,8 @@ Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa
 
 - Repo privato: `th3f3n1x87/galileo` (branch `main`, tag `v0.1.0`).
 - Nome definitivo del progetto: **Galileo** (in precedenza Geora, poi Gaia: non riusare quei nomi).
-- Cartella di lavoro: `E:\dev\Galileo` (rinominata da `E:\dev\Geora` a fine sessione).
+- Cartella di lavoro: `E:\dev\Galileo`. Fino alla rinomina manuale è ancora `E:\dev\Geora`, perché durante la sessione era bloccata: chiudere Claude Code ed eseguire `Rename-Item E:\dev\Geora Galileo`. Il remote git non cambia.
+- Release v0.1.0: https://github.com/th3f3n1x87/galileo/releases/tag/v0.1.0 (zip Windows x64 + sha256, build locale, nessuna CI usata).
 - Piattaforma: Windows 11, Rust 1.99, wgpu 30 (via eframe 0.37), egui 0.37.
 
 ### Verificato in questa sessione
