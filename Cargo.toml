@@ -1,0 +1,61 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/geora-core",
+    "crates/geora-kml",
+    "crates/geora-tiles",
+    "crates/geora-render",
+    "crates/geora-services",
+    "app/geora",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-Proprietary"
+authors = ["th3f3n1x87"]
+repository = "https://github.com/th3f3n1x87/geora-earth"
+rust-version = "1.88"
+
+[workspace.dependencies]
+geora-core = { path = "crates/geora-core" }
+geora-kml = { path = "crates/geora-kml" }
+geora-tiles = { path = "crates/geora-tiles" }
+geora-render = { path = "crates/geora-render" }
+geora-services = { path = "crates/geora-services" }
+
+glam = { version = "0.34", features = ["bytemuck", "serde"] }
+geographiclib-rs = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+quick-xml = "0.42"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
+ureq = "3"
+crossbeam-channel = "0.5"
+parking_lot = "0.13"
+lru = "0.19"
+directories = "6"
+toml = "1"
+bytemuck = { version = "1", features = ["derive"] }
+earcutr = "0.5"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+urlencoding = "2"
+eframe = { version = "0.37", features = ["persistence"] }
+rfd = "0.17"
+arboard = "3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = "symbols"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

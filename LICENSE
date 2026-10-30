@@ -1,0 +1,10 @@
+Copyright (c) 2026 th3f3n1x87. All rights reserved.
+
+This software and associated documentation files (the "Software") are proprietary
+and confidential. No part of the Software may be copied, modified, distributed,
+sublicensed or used in any form without the prior written permission of the
+copyright holder.
+
+Third-party components are licensed under their own terms (see Cargo.lock for
+the full dependency list). Map imagery and elevation data are provided by their
+respective owners and are subject to their terms of use; see README.md.

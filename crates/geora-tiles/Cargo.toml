@@ -1,0 +1,18 @@
+[package]
+name = "geora-tiles"
+description = "Tile sources, fetching, caching and decoding"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+geora-core.workspace = true
+serde.workspace = true
+image.workspace = true
+ureq.workspace = true
+crossbeam-channel.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true

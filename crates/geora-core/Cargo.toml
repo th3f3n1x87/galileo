@@ -1,0 +1,14 @@
+[package]
+name = "geora-core"
+description = "Geodesy, tile math and camera for Geora Earth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+glam.workspace = true
+geographiclib-rs.workspace = true
+serde.workspace = true

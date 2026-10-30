@@ -1,0 +1,16 @@
+[package]
+name = "geora-services"
+description = "Online services (geocoding) for Geora Earth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ureq.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+urlencoding.workspace = true
+thiserror.workspace = true
