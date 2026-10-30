@@ -207,7 +207,11 @@ fn pipeline(device: &wgpu::Device, s: PipelineSpec) -> wgpu::RenderPipeline {
             stencil: Default::default(),
             bias: Default::default(),
         }),
-        multisample: wgpu::MultisampleState { count: s.samples, mask: !0, alpha_to_coverage_enabled: false },
+        multisample: wgpu::MultisampleState {
+            count: s.samples,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
         fragment: Some(wgpu::FragmentState {
             module: s.module,
             entry_point: Some(s.fs),
@@ -301,19 +305,55 @@ impl GlobeRenderer {
         };
         let globe_pipeline = pipeline(
             device,
-            spec("globe", &globe_sh, "vs", "fs", &textured_layout, &globe_vb, true, false),
+            spec(
+                "globe",
+                &globe_sh,
+                "vs",
+                "fs",
+                &textured_layout,
+                &globe_vb,
+                true,
+                false,
+            ),
         );
         let blend_pipeline = pipeline(
             device,
-            spec("globe-blend", &globe_sh, "vs", "fs", &textured_layout, &globe_vb, false, true),
+            spec(
+                "globe-blend",
+                &globe_sh,
+                "vs",
+                "fs",
+                &textured_layout,
+                &globe_vb,
+                false,
+                true,
+            ),
         );
         let poly_pipeline = pipeline(
             device,
-            spec("poly", &overlay_sh, "vs_poly", "fs", &plain_layout, &color_vb, false, true),
+            spec(
+                "poly",
+                &overlay_sh,
+                "vs_poly",
+                "fs",
+                &plain_layout,
+                &color_vb,
+                false,
+                true,
+            ),
         );
         let line_pipeline = pipeline(
             device,
-            spec("line", &overlay_sh, "vs_line", "fs", &plain_layout, &line_vb, false, true),
+            spec(
+                "line",
+                &overlay_sh,
+                "vs_line",
+                "fs",
+                &plain_layout,
+                &line_vb,
+                false,
+                true,
+            ),
         );
         let sky_pipeline = pipeline(
             device,
@@ -322,7 +362,11 @@ impl GlobeRenderer {
                 ..spec("sky", &sky_sh, "vs", "fs", &plain_layout, &[], false, false)
             },
         );
-        let blit_fs = if target_format.is_srgb() { "fs_srgb" } else { "fs" };
+        let blit_fs = if target_format.is_srgb() {
+            "fs_srgb"
+        } else {
+            "fs"
+        };
         let blit_pipeline = pipeline(
             device,
             PipelineSpec {
@@ -449,7 +493,11 @@ impl GlobeRenderer {
     ) -> GpuTexture {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("tile"),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: mips.len() as u32,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -468,8 +516,16 @@ impl GlobeRenderer {
                     aspect: wgpu::TextureAspect::All,
                 },
                 data,
-                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * w), rows_per_image: Some(h) },
-                wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(4 * w),
+                    rows_per_image: Some(h),
+                },
+                wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
             );
         }
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -477,15 +533,38 @@ impl GlobeRenderer {
             label: Some("tile"),
             layout: bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
             ],
         });
-        GpuTexture { bind_group, _texture: texture }
+        GpuTexture {
+            bind_group,
+            _texture: texture,
+        }
     }
 
-    fn upload_image(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, key: TileKey, img: &ImageTile) {
-        let t = Self::make_texture(device, queue, &self.tex_bgl, &self.sampler, img.size, img.size, &img.mips);
+    fn upload_image(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        key: TileKey,
+        img: &ImageTile,
+    ) {
+        let t = Self::make_texture(
+            device,
+            queue,
+            &self.tex_bgl,
+            &self.sampler,
+            img.size,
+            img.size,
+            &img.mips,
+        );
         self.textures.insert(key, t);
     }
 
@@ -501,11 +580,26 @@ impl GlobeRenderer {
                 usage: wgpu::BufferUsages::VERTEX,
             })
         };
-        let tris = (!m.tris.is_empty())
-            .then(|| (buf("overlay-tris", bytemuck::cast_slice(&m.tris)), m.tris.len() as u32));
-        let lines = (!m.lines.is_empty())
-            .then(|| (buf("overlay-lines", bytemuck::cast_slice(&m.lines)), m.lines.len() as u32));
-        self.overlays.insert(id, GpuOverlay { origin: m.origin, tris, lines });
+        let tris = (!m.tris.is_empty()).then(|| {
+            (
+                buf("overlay-tris", bytemuck::cast_slice(&m.tris)),
+                m.tris.len() as u32,
+            )
+        });
+        let lines = (!m.lines.is_empty()).then(|| {
+            (
+                buf("overlay-lines", bytemuck::cast_slice(&m.lines)),
+                m.lines.len() as u32,
+            )
+        });
+        self.overlays.insert(
+            id,
+            GpuOverlay {
+                origin: m.origin,
+                tris,
+                lines,
+            },
+        );
     }
 
     fn upload_image_overlay(
@@ -544,7 +638,14 @@ impl GlobeRenderer {
         );
         self.images.insert(
             id,
-            GpuImageOverlay { origin: m.origin, vbuf, ibuf, count: m.indices.len() as u32, tex, tint: m.tint },
+            GpuImageOverlay {
+                origin: m.origin,
+                vbuf,
+                ibuf,
+                count: m.indices.len() as u32,
+                tex,
+                tint: m.tint,
+            },
         );
     }
 
@@ -556,7 +657,11 @@ impl GlobeRenderer {
             device
                 .create_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
-                    size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
+                    size: wgpu::Extent3d {
+                        width: size[0],
+                        height: size[1],
+                        depth_or_array_layers: 1,
+                    },
                     mip_level_count: 1,
                     sample_count: samples,
                     dimension: wgpu::TextureDimension::D2,
@@ -566,26 +671,54 @@ impl GlobeRenderer {
                 })
                 .create_view(&wgpu::TextureViewDescriptor::default())
         };
-        let msaa = tex("scene-msaa", COLOR_FORMAT, MSAA, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        let msaa = tex(
+            "scene-msaa",
+            COLOR_FORMAT,
+            MSAA,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        );
         let resolve = tex(
             "scene-resolve",
             COLOR_FORMAT,
             1,
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         );
-        let depth = tex("scene-depth", DEPTH_FORMAT, MSAA, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        let depth = tex(
+            "scene-depth",
+            DEPTH_FORMAT,
+            MSAA,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        );
         let blit_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("blit"),
             layout: &self.blit_bgl,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&resolve) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.blit_sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&resolve),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.blit_sampler),
+                },
             ],
         });
-        self.targets = Some(Targets { size, msaa, resolve, depth, blit_bind_group });
+        self.targets = Some(Targets {
+            size,
+            msaa,
+            resolve,
+            depth,
+            blit_bind_group,
+        });
     }
 
-    fn render(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, encoder: &mut wgpu::CommandEncoder, input: SceneInput) {
+    fn render(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        input: SceneInput,
+    ) {
         let size = [input.size_px[0].max(1), input.size_px[1].max(1)];
         self.ensure_targets(device, size);
 
@@ -632,10 +765,14 @@ impl GlobeRenderer {
         let r = (view.right * th * view.aspect).as_vec3();
         let u = (view.up * th).as_vec3();
         let c = (-view.eye).as_vec3();
+        // Local ellipsoid radius under the eye (the mean radius would misplace the horizon).
+        let ground_r = {
+            let lla = galileo_core::ellipsoid::ecef_to_lla(view.eye);
+            galileo_core::ellipsoid::lla_to_ecef(lla.lat, lla.lon, 0.0).length() as f32
+        };
         uniforms.push(DrawUniform {
             mvp: [
-                f.x, f.y, f.z, 0.0, r.x, r.y, r.z, 0.0, u.x, u.y, u.z, 0.0, c.x, c.y, c.z,
-                galileo_core::ellipsoid::MEAN_RADIUS as f32,
+                f.x, f.y, f.z, 0.0, r.x, r.y, r.z, 0.0, u.x, u.y, u.z, 0.0, c.x, c.y, c.z, ground_r,
             ],
             rect: [55_000.0, 0.0, 0.0, 0.0],
             tint: [1.0; 4],
@@ -643,7 +780,11 @@ impl GlobeRenderer {
         });
 
         enum Op<'a> {
-            Tile { mesh: &'a wgpu::Buffer, tex: &'a wgpu::BindGroup, blend: bool },
+            Tile {
+                mesh: &'a wgpu::Buffer,
+                tex: &'a wgpu::BindGroup,
+                blend: bool,
+            },
             Image(&'a GpuImageOverlay),
             Tris(&'a wgpu::Buffer, u32),
             Lines(&'a wgpu::Buffer, u32),
@@ -651,7 +792,12 @@ impl GlobeRenderer {
         let mut missing_tex = Vec::new();
         let mut missing_mesh = Vec::new();
         let mut ops: Vec<(Op, u32)> = Vec::new();
-        let n_layers = input.globe.draws.first().map(|d| d.overlays.len()).unwrap_or(0);
+        let n_layers = input
+            .globe
+            .draws
+            .first()
+            .map(|d| d.overlays.len())
+            .unwrap_or(0);
         for layer in 0..=n_layers {
             for d in &input.globe.draws {
                 let Some((mesh, center)) = self.meshes.get(&d.tile) else {
@@ -660,20 +806,35 @@ impl GlobeRenderer {
                     }
                     continue;
                 };
-                let tex = if layer == 0 { d.base } else { d.overlays[layer - 1] };
+                let tex = if layer == 0 {
+                    d.base
+                } else {
+                    d.overlays[layer - 1]
+                };
                 let (bg, rect) = match tex {
                     Some(t) => match self.textures.get(&t.key) {
                         Some(g) => (&g.bind_group, t.rect),
                         None => {
                             missing_tex.push(t.key);
-                            if layer == 0 { (&self.fallback.bind_group, [0.0, 0.0, 1.0]) } else { continue }
+                            if layer == 0 {
+                                (&self.fallback.bind_group, [0.0, 0.0, 1.0])
+                            } else {
+                                continue;
+                            }
                         }
                     },
                     None if layer == 0 => (&self.fallback.bind_group, [0.0, 0.0, 1.0]),
                     None => continue,
                 };
                 let bias = if layer == 0 { 0.0 } else { 2e-5 };
-                ops.push((Op::Tile { mesh, tex: bg, blend: layer > 0 }, uniforms.len() as u32));
+                ops.push((
+                    Op::Tile {
+                        mesh,
+                        tex: bg,
+                        blend: layer > 0,
+                    },
+                    uniforms.len() as u32,
+                ));
                 uniforms.push(mk(*center, rect, [1.0; 4], bias));
             }
         }
@@ -741,13 +902,21 @@ impl GlobeRenderer {
                 depth_slice: None,
                 resolve_target: Some(&targets.resolve),
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color { r: 0.0, g: 0.0, b: 0.012, a: 1.0 }),
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 0.0,
+                        g: 0.0,
+                        b: 0.012,
+                        a: 1.0,
+                    }),
                     store: wgpu::StoreOp::Discard,
                 },
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &targets.depth,
-                depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(0.0),
+                    store: wgpu::StoreOp::Discard,
+                }),
                 stencil_ops: None,
             }),
             ..Default::default()
@@ -810,8 +979,18 @@ fn polar_cap(north: bool) -> OverlayMesh {
     use crate::mesh::OverlayBuilder;
     use galileo_core::ellipsoid::lla_to_ecef;
     let sign = if north { 1.0 } else { -1.0 };
-    let color = if north { [196, 210, 222, 255] } else { [232, 238, 244, 255] };
-    let lats = [galileo_core::tile::MAX_MERCATOR_LAT - 0.02, 87.0, 88.5, 89.5, 90.0];
+    let color = if north {
+        [74, 104, 138, 255]
+    } else {
+        [232, 238, 244, 255]
+    };
+    let lats = [
+        galileo_core::tile::MAX_MERCATOR_LAT - 0.02,
+        87.0,
+        88.5,
+        89.5,
+        90.0,
+    ];
     let mut pts = Vec::new();
     let steps = 120;
     for &lat in &lats {
@@ -843,7 +1022,9 @@ pub struct SceneCallback {
 
 impl SceneCallback {
     pub fn new(input: SceneInput) -> Self {
-        Self { input: Mutex::new(Some(input)) }
+        Self {
+            input: Mutex::new(Some(input)),
+        }
     }
 }
 
@@ -856,7 +1037,10 @@ impl egui_wgpu::CallbackTrait for SceneCallback {
         encoder: &mut wgpu::CommandEncoder,
         resources: &mut CallbackResources,
     ) -> Vec<wgpu::CommandBuffer> {
-        if let (Some(r), Some(input)) = (resources.get_mut::<GlobeRenderer>(), self.input.lock().take()) {
+        if let (Some(r), Some(input)) = (
+            resources.get_mut::<GlobeRenderer>(),
+            self.input.lock().take(),
+        ) {
             r.pending = None;
             r.render(device, queue, encoder, input);
         }
@@ -869,7 +1053,9 @@ impl egui_wgpu::CallbackTrait for SceneCallback {
         pass: &mut wgpu::RenderPass<'static>,
         resources: &CallbackResources,
     ) {
-        let Some(r) = resources.get::<GlobeRenderer>() else { return };
+        let Some(r) = resources.get::<GlobeRenderer>() else {
+            return;
+        };
         let Some(t) = &r.targets else { return };
         pass.set_pipeline(&r.blit_pipeline);
         pass.set_bind_group(0, &t.blit_bind_group, &[]);

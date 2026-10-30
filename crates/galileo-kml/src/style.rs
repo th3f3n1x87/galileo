@@ -116,7 +116,9 @@ impl StyleIndex {
             return;
         }
         // Only local references ("#id") are resolved; external "file.kml#id" are ignored.
-        let Some(id) = url.trim().strip_prefix('#') else { return };
+        let Some(id) = url.trim().strip_prefix('#') else {
+            return;
+        };
         match self.styles.get(id) {
             Some(StyleSelector::Style(s)) => out.apply(s),
             Some(StyleSelector::StyleMap(m)) => self.apply_map(out, m, highlight, depth),

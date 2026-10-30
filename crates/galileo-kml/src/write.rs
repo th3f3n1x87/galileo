@@ -44,7 +44,11 @@ pub fn fmt_num(v: f64) -> String {
         let s = format!("{:.10}", v);
         let s = s.trim_end_matches('0').trim_end_matches('.');
         let short = format!("{v}");
-        if short.len() <= s.len() { short } else { s.to_string() }
+        if short.len() <= s.len() {
+            short
+        } else {
+            s.to_string()
+        }
     }
 }
 
@@ -85,7 +89,11 @@ fn push_altitude_mode(e: &mut Element, m: AltitudeMode) {
     if m == AltitudeMode::ClampToGround {
         return;
     }
-    let tag = if m.is_gx() { "gx:altitudeMode" } else { "altitudeMode" };
+    let tag = if m.is_gx() {
+        "gx:altitudeMode"
+    } else {
+        "altitudeMode"
+    };
     e.push(text_el(tag, m.as_str()));
 }
 
@@ -288,7 +296,10 @@ pub(crate) fn geometry_element(g: &Geometry) -> Element {
                 e.push(text_el("extrude", "1"));
             }
             push_altitude_mode(&mut e, p.altitude_mode);
-            e.push(text_el("coordinates", format_coordinates(std::slice::from_ref(&p.coord))));
+            e.push(text_el(
+                "coordinates",
+                format_coordinates(std::slice::from_ref(&p.coord)),
+            ));
             e
         }
         Geometry::LineString(l) => line_element("LineString", l),

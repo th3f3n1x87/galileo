@@ -86,7 +86,7 @@ pub fn format_area(m2: f64, u: Units) -> String {
         Units::Metric if m2 >= 1e4 => format!("{:.2} ha ({:.0} m²)", m2 / 1e4, m2),
         Units::Metric => format!("{:.1} m²", m2),
         Units::Imperial => {
-            let ac = m2 / 4046.856_422_4;
+            let ac = m2 / 4_046.856_422_4;
             if ac >= 640.0 {
                 format!("{:.3} mi²", ac / 640.0)
             } else {
@@ -168,8 +168,16 @@ pub fn parse_latlon(text: &str) -> Option<LatLon> {
     if matches!(lat.1, Some('E' | 'W')) || matches!(lon.1, Some('N' | 'S')) {
         std::mem::swap(&mut lat, &mut lon);
     }
-    let lat_v = if lat.1 == Some('S') { -lat.0.abs() } else { lat.0 };
-    let lon_v = if lon.1 == Some('W') { -lon.0.abs() } else { lon.0 };
+    let lat_v = if lat.1 == Some('S') {
+        -lat.0.abs()
+    } else {
+        lat.0
+    };
+    let lon_v = if lon.1 == Some('W') {
+        -lon.0.abs()
+    } else {
+        lon.0
+    };
     ((-90.0..=90.0).contains(&lat_v) && (-180.0..=180.0).contains(&lon_v))
         .then(|| LatLon::new(lat_v, lon_v))
 }

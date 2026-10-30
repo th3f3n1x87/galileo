@@ -34,15 +34,18 @@ fn fs(i: VOut) -> @location(0) vec4<f32> {
     let r = d.m[3].w;
     let t = dot(c, dir);
     let closest = length(c - dir * max(t, 0.0));
+    let up = -normalize(c);
+    let horizon = vec3<f32>(0.62, 0.78, 0.98);
     if (t > 0.0 && closest < r) {
-        // Behind the globe (only visible where tiles are still loading).
-        return vec4<f32>(0.04, 0.10, 0.20, 1.0);
+        // Ray hits the globe where no tile is drawn (loading, or the gap at the horizon):
+        // dark ocean seen from space, horizon haze near the ground.
+        let alt = length(c) - r;
+        let k = smoothstep(30000.0, 200000.0, alt);
+        return vec4<f32>(mix(horizon, vec3<f32>(0.04, 0.10, 0.20), k), 1.0);
     }
     let h = max(closest - r, 0.0);
     let glow = exp(-h / d.a.x);
-    let up = -normalize(c);
     let elev = clamp(dot(dir, up), 0.0, 1.0);
-    let horizon = vec3<f32>(0.62, 0.78, 0.98);
     let zenith = vec3<f32>(0.18, 0.40, 0.85);
     let sky = mix(horizon, zenith, smoothstep(0.0, 0.6, elev));
     let space = vec3<f32>(0.0, 0.0, 0.012);

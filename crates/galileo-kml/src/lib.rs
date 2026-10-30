@@ -45,7 +45,10 @@ pub struct KmlFile {
 
 impl KmlFile {
     pub fn new(kml: Kml) -> Self {
-        Self { kml, resources: BTreeMap::new() }
+        Self {
+            kml,
+            resources: BTreeMap::new(),
+        }
     }
 
     /// Read a `.kml` or `.kmz` (detected by content, not extension).
@@ -79,7 +82,9 @@ impl KmlFile {
             let better = match &main {
                 None => is_kml,
                 Some((m, _)) => {
-                    is_kml && (name.eq_ignore_ascii_case("doc.kml") || (m.contains('/') && !name.contains('/')))
+                    is_kml
+                        && (name.eq_ignore_ascii_case("doc.kml")
+                            || (m.contains('/') && !name.contains('/')))
                         && !m.eq_ignore_ascii_case("doc.kml")
                 }
             };
@@ -93,7 +98,10 @@ impl KmlFile {
             }
         }
         let (_, doc) = main.ok_or(KmlError::NoKmlInKmz)?;
-        Ok(Self { kml: parse_kml(&decode_text(&doc))?, resources })
+        Ok(Self {
+            kml: parse_kml(&decode_text(&doc))?,
+            resources,
+        })
     }
 
     pub fn to_kml_string(&self) -> String {
@@ -110,9 +118,16 @@ impl KmlFile {
         for (name, data) in &self.resources {
             // Already-compressed images are stored as-is.
             let stored = name.rsplit('.').next().is_some_and(|e| {
-                matches!(e.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp")
+                matches!(
+                    e.to_ascii_lowercase().as_str(),
+                    "png" | "jpg" | "jpeg" | "gif" | "webp"
+                )
             });
-            let o = if stored { opts.compression_method(zip::CompressionMethod::Stored) } else { opts };
+            let o = if stored {
+                opts.compression_method(zip::CompressionMethod::Stored)
+            } else {
+                opts
+            };
             zip.start_file(name.as_str(), o).map_err(zerr)?;
             zip.write_all(data)?;
         }
@@ -125,7 +140,11 @@ impl KmlFile {
         let is_kmz = path
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("kmz"));
-        let bytes = if is_kmz { self.to_kmz_bytes()? } else { self.to_kml_string().into_bytes() };
+        let bytes = if is_kmz {
+            self.to_kmz_bytes()?
+        } else {
+            self.to_kml_string().into_bytes()
+        };
         // Write atomically so a crash never leaves a truncated file.
         let tmp = path.with_extension("tmp~");
         std::fs::write(&tmp, bytes)?;
@@ -152,8 +171,16 @@ fn decode_text(bytes: &[u8]) -> String {
     }
     let utf16 = |le: bool, b: &[u8]| {
         let units: Vec<u16> = b
-            .chunks_exact(2)
-            .map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) })
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| {
+                if le {
+                    u16::from_le_bytes([c[0], c[1]])
+                } else {
+                    u16::from_be_bytes([c[0], c[1]])
+                }
+            })
             .collect();
         String::from_utf16_lossy(&units)
     };

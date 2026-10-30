@@ -25,7 +25,11 @@ impl LatLon {
     }
 
     pub fn with_alt(self, alt: f64) -> Lla {
-        Lla { lat: self.lat, lon: self.lon, alt }
+        Lla {
+            lat: self.lat,
+            lon: self.lon,
+            alt,
+        }
     }
 
     pub fn to_ecef(self, alt: f64) -> DVec3 {
@@ -77,8 +81,7 @@ pub fn ecef_to_lla(p: DVec3) -> Lla {
     let ep2 = (WGS84_A * WGS84_A - WGS84_B * WGS84_B) / (WGS84_B * WGS84_B);
     let theta = (p.z * WGS84_A).atan2(r * WGS84_B);
     let (st, ct) = theta.sin_cos();
-    let mut lat =
-        (p.z + ep2 * WGS84_B * st * st * st).atan2(r - WGS84_E2 * WGS84_A * ct * ct * ct);
+    let mut lat = (p.z + ep2 * WGS84_B * st * st * st).atan2(r - WGS84_E2 * WGS84_A * ct * ct * ct);
     for _ in 0..2 {
         let s = lat.sin();
         let n = WGS84_A / (1.0 - WGS84_E2 * s * s).sqrt();

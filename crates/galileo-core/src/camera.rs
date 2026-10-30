@@ -260,9 +260,12 @@ impl ViewState {
         let x = 2.0 * px / self.width - 1.0;
         let y = 1.0 - 2.0 * py / self.height;
         let th = (self.fov_y * 0.5).tan();
-        let dir = (self.forward + self.right * (x * th * self.aspect) + self.up * (y * th))
-            .normalize();
-        Ray { origin: self.eye, dir }
+        let dir =
+            (self.forward + self.right * (x * th * self.aspect) + self.up * (y * th)).normalize();
+        Ray {
+            origin: self.eye,
+            dir,
+        }
     }
 
     /// World position to pixel coordinates; `None` when behind the camera.
@@ -299,7 +302,11 @@ impl ViewState {
         }
         let horizon = (e2 - r * r).sqrt();
         let top = center.length() + radius;
-        let beyond = if top > r { (top * top - r * r).sqrt() } else { 0.0 };
+        let beyond = if top > r {
+            (top * top - r * r).sqrt()
+        } else {
+            0.0
+        };
         let d = (center - self.eye).length() - radius;
         d > horizon + beyond
     }

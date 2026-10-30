@@ -43,7 +43,10 @@ pub struct GeoBounds {
 
 impl GeoBounds {
     pub fn center(&self) -> LatLon {
-        LatLon::new((self.south + self.north) * 0.5, (self.west + self.east) * 0.5)
+        LatLon::new(
+            (self.south + self.north) * 0.5,
+            (self.west + self.east) * 0.5,
+        )
     }
 
     pub fn contains(&self, p: LatLon) -> bool {

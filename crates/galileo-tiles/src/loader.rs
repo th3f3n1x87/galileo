@@ -71,10 +71,18 @@ impl Http {
     pub fn new(cache: DiskCache) -> Self {
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(20)))
-            .user_agent(concat!("Galileo/", env!("CARGO_PKG_VERSION"), " (desktop virtual globe)"))
+            .user_agent(concat!(
+                "Galileo/",
+                env!("CARGO_PKG_VERSION"),
+                " (desktop virtual globe)"
+            ))
             .max_idle_connections_per_host(8)
             .build();
-        Self { agent: ureq::Agent::new_with_config(config), cache, bytes_downloaded: AtomicU64::new(0) }
+        Self {
+            agent: ureq::Agent::new_with_config(config),
+            cache,
+            bytes_downloaded: AtomicU64::new(0),
+        }
     }
 
     pub fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
@@ -86,7 +94,8 @@ impl Http {
                     .limit(64 * 1024 * 1024)
                     .read_to_vec()
                     .map_err(|e| FetchError::Other(e.to_string()))?;
-                self.bytes_downloaded.fetch_add(body.len() as u64, Ordering::Relaxed);
+                self.bytes_downloaded
+                    .fetch_add(body.len() as u64, Ordering::Relaxed);
                 Ok(body)
             }
             Err(ureq::Error::StatusCode(404 | 204 | 410)) => Err(FetchError::NotFound),
@@ -138,7 +147,11 @@ impl TileLoader {
                     .expect("spawn tile worker")
             })
             .collect();
-        Self { shared, rx, workers }
+        Self {
+            shared,
+            rx,
+            workers,
+        }
     }
 
     pub fn http(&self) -> &Arc<Http> {
@@ -147,7 +160,10 @@ impl TileLoader {
 
     /// Request (or renew) a tile for this frame. Higher priority loads first.
     pub fn request(&self, source: &Arc<TileSource>, tile: TileId, priority: f64) {
-        let key = TileKey { source: source.content_hash(), tile };
+        let key = TileKey {
+            source: source.content_hash(),
+            tile,
+        };
         self.request_key(key, source, priority);
     }
 
@@ -158,7 +174,11 @@ impl TileLoader {
         }
         let frame = q.frame;
         let fresh = !q.queued.contains_key(&key);
-        let e = q.queued.entry(key).or_insert_with(|| Queued { priority, frame, source: source.clone() });
+        let e = q.queued.entry(key).or_insert_with(|| Queued {
+            priority,
+            frame,
+            source: source.clone(),
+        });
         e.priority = priority;
         e.frame = frame;
         drop(q);
@@ -280,7 +300,13 @@ mod tests {
         let loader = TileLoader::new(http, 4);
         let sources = crate::builtin_sources();
         let imagery = Arc::new(sources[0].clone());
-        let terrain = Arc::new(sources.iter().find(|s| s.id == "aws-terrarium").unwrap().clone());
+        let terrain = Arc::new(
+            sources
+                .iter()
+                .find(|s| s.id == "aws-terrarium")
+                .unwrap()
+                .clone(),
+        );
         loader.request(&imagery, TileId::new(3, 4, 2), 1.0);
         loader.request(&terrain, TileId::new(5, 17, 11), 1.0);
         let mut got = 0;
@@ -289,7 +315,9 @@ mod tests {
             for r in loader.poll() {
                 match r.data {
                     TileData::Image(i) => assert_eq!(i.size, 256),
-                    TileData::Heights(h) => assert!(h.max > 1000.0, "Alps should be high: {}", h.max),
+                    TileData::Heights(h) => {
+                        assert!(h.max > 1000.0, "Alps should be high: {}", h.max)
+                    }
                     other => panic!("unexpected {other:?}"),
                 }
                 got += 1;

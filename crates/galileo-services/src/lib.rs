@@ -58,7 +58,11 @@ impl Geocoder {
     pub fn new(base_url: &str, language: &str) -> Self {
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(15)))
-            .user_agent(concat!("Galileo/", env!("CARGO_PKG_VERSION"), " (desktop virtual globe)"))
+            .user_agent(concat!(
+                "Galileo/",
+                env!("CARGO_PKG_VERSION"),
+                " (desktop virtual globe)"
+            ))
             .build();
         Self {
             agent: ureq::Agent::new_with_config(config),
@@ -110,7 +114,10 @@ impl Geocoder {
         );
         let body = self.get_json(&url)?;
         let places = parse_search(&body)?;
-        self.cache.lock().unwrap().insert(q.to_string(), places.clone());
+        self.cache
+            .lock()
+            .unwrap()
+            .insert(q.to_string(), places.clone());
         Ok(places)
     }
 
@@ -124,7 +131,9 @@ impl Geocoder {
         let body = self.get_json(&url)?;
         let v: serde_json::Value =
             serde_json::from_str(&body).map_err(|e| ServiceError::Parse(e.to_string()))?;
-        Ok(v.get("display_name").and_then(|d| d.as_str()).map(str::to_string))
+        Ok(v.get("display_name")
+            .and_then(|d| d.as_str())
+            .map(str::to_string))
     }
 }
 
@@ -136,7 +145,11 @@ fn parse_search(body: &str) -> Result<Vec<Place>, ServiceError> {
         .filter_map(|it| {
             let lat = it.lat.parse().ok()?;
             let lon = it.lon.parse().ok()?;
-            let b: Vec<f64> = it.boundingbox.iter().filter_map(|s| s.parse().ok()).collect();
+            let b: Vec<f64> = it
+                .boundingbox
+                .iter()
+                .filter_map(|s| s.parse().ok())
+                .collect();
             // Nominatim order: south, north, west, east
             let bbox = (b.len() == 4).then(|| [b[2], b[0], b[3], b[1]]);
             Some(Place {

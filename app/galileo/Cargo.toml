@@ -30,3 +30,4 @@ crossbeam-channel.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 arboard.workspace = true
+parking_lot.workspace = true

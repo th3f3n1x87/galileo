@@ -134,7 +134,9 @@ pub fn builtin_sources() -> Vec<TileSource> {
         id: id.into(),
         name: name.into(),
         kind,
-        url: format!("https://server.arcgisonline.com/ArcGIS/rest/services/{path}/MapServer/tile/{{z}}/{{y}}/{{x}}"),
+        url: format!(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/{path}/MapServer/tile/{{z}}/{{y}}/{{x}}"
+        ),
         max_zoom: 19,
         attribution: attribution.into(),
         builtin: true,
@@ -157,8 +159,20 @@ pub fn builtin_sources() -> Vec<TileSource> {
             builtin: true,
             ..Default::default()
         },
-        esri("esri-street", "Esri World Street Map", "World_Street_Map", LayerKind::Imagery, "© Esri"),
-        esri("esri-topo", "Esri World Topographic", "World_Topo_Map", LayerKind::Imagery, "© Esri"),
+        esri(
+            "esri-street",
+            "Esri World Street Map",
+            "World_Street_Map",
+            LayerKind::Imagery,
+            "© Esri",
+        ),
+        esri(
+            "esri-topo",
+            "Esri World Topographic",
+            "World_Topo_Map",
+            LayerKind::Imagery,
+            "© Esri",
+        ),
         TileSource {
             id: "maptiler-satellite".into(),
             name: "MapTiler Satellite (API key)".into(),
@@ -231,7 +245,10 @@ mod tests {
             api_key: "K".into(),
             ..Default::default()
         };
-        assert_eq!(s.url_for(TileId::new(3, 1, 2)), "https://b.t/3/1/5?k=K&q=021");
+        assert_eq!(
+            s.url_for(TileId::new(3, 1, 2)),
+            "https://b.t/3/1/5?k=K&q=021"
+        );
         let esri = &builtin_sources()[0];
         assert!(esri.url_for(TileId::new(2, 1, 3)).ends_with("/tile/2/3/1"));
     }

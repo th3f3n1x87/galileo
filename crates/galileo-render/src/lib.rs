@@ -10,5 +10,7 @@ pub mod mesh;
 
 pub use eframe::{egui_wgpu, wgpu};
 pub use globe::{Globe, GlobeConfig, GlobeStats};
-pub use gpu::{GlobeRenderer, ImageOverlayMesh, MissingReport, RgbaImage, SceneCallback, SceneInput};
+pub use gpu::{
+    GlobeRenderer, ImageOverlayMesh, MissingReport, RgbaImage, SceneCallback, SceneInput,
+};
 pub use mesh::{GlobeVertex, OverlayBuilder, OverlayMesh, triangulate_polygon};

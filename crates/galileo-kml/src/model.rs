@@ -30,7 +30,12 @@ impl Color {
                 g: (v >> 8) as u8,
                 r: v as u8,
             }),
-            6 => Some(Color { a: 255, b: (v >> 16) as u8, g: (v >> 8) as u8, r: v as u8 }),
+            6 => Some(Color {
+                a: 255,
+                b: (v >> 16) as u8,
+                g: (v >> 8) as u8,
+                r: v as u8,
+            }),
             _ => None,
         }
     }
@@ -42,7 +47,12 @@ impl Color {
     /// KML `colorMode`-free multiply used to tint icons.
     pub fn multiply(self, o: Color) -> Color {
         let m = |a: u8, b: u8| ((a as u16 * b as u16) / 255) as u8;
-        Color { r: m(self.r, o.r), g: m(self.g, o.g), b: m(self.b, o.b), a: m(self.a, o.a) }
+        Color {
+            r: m(self.r, o.r),
+            g: m(self.g, o.g),
+            b: m(self.b, o.b),
+            a: m(self.a, o.a),
+        }
     }
 }
 
@@ -132,7 +142,11 @@ pub enum Geometry {
     Polygon(Polygon),
     MultiGeometry(Vec<Geometry>),
     /// `gx:Track` / `gx:MultiTrack`: kept verbatim, with the coordinates extracted for display.
-    Track { coords: Vec<Coord>, altitude_mode: AltitudeMode, raw: Element },
+    Track {
+        coords: Vec<Coord>,
+        altitude_mode: AltitudeMode,
+        raw: Element,
+    },
     /// Unsupported geometry (e.g. `Model`), preserved verbatim.
     Raw(Element),
 }
@@ -260,7 +274,10 @@ pub struct View {
 #[derive(Clone, Debug, PartialEq)]
 pub enum TimePrimitive {
     Stamp(String),
-    Span { begin: Option<String>, end: Option<String> },
+    Span {
+        begin: Option<String>,
+        end: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -319,7 +336,10 @@ impl Default for Common {
 
 impl Common {
     pub fn named(name: impl Into<String>) -> Self {
-        Self { name: name.into(), ..Default::default() }
+        Self {
+            name: name.into(),
+            ..Default::default()
+        }
     }
 }
 
@@ -371,7 +391,10 @@ pub enum Feature {
     Placemark(Placemark),
     GroundOverlay(GroundOverlay),
     /// NetworkLink, ScreenOverlay, PhotoOverlay, gx:Tour, ...: shown in the tree, preserved verbatim.
-    Raw { common: Common, element: Element },
+    Raw {
+        common: Common,
+        element: Element,
+    },
 }
 
 impl Feature {

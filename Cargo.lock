@@ -1329,6 +1329,7 @@ dependencies = [
  "galileo-tiles",
  "glam",
  "image",
+ "parking_lot 0.13.0",
  "rfd",
  "serde",
  "toml",

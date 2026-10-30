@@ -31,7 +31,11 @@ fn is_kml_prefix(p: &str) -> bool {
 
 impl Element {
     pub fn new(name: impl Into<String>) -> Self {
-        Self { name: name.into(), attrs: Vec::new(), children: Vec::new() }
+        Self {
+            name: name.into(),
+            attrs: Vec::new(),
+            children: Vec::new(),
+        }
     }
 
     pub fn with_text(name: impl Into<String>, text: impl Into<String>) -> Self {
@@ -45,7 +49,10 @@ impl Element {
     }
 
     pub fn local(&self) -> &str {
-        self.name.split_once(':').map(|(_, l)| l).unwrap_or(&self.name)
+        self.name
+            .split_once(':')
+            .map(|(_, l)| l)
+            .unwrap_or(&self.name)
     }
 
     /// True when this is the KML element `local` (no prefix or `kml:`).
@@ -54,7 +61,10 @@ impl Element {
     }
 
     pub fn attr(&self, name: &str) -> Option<&str> {
-        self.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+        self.attrs
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
     }
 
     pub fn elements(&self) -> impl Iterator<Item = &Element> {
@@ -225,7 +235,11 @@ pub fn parse(src: &str) -> Result<Element, KmlError> {
             }
             Event::CData(c) => {
                 let s: &str = c.as_ref();
-                stack.last_mut().unwrap().children.push(Node::CData(s.to_string()));
+                stack
+                    .last_mut()
+                    .unwrap()
+                    .children
+                    .push(Node::CData(s.to_string()));
             }
             Event::Eof => break,
             _ => {}

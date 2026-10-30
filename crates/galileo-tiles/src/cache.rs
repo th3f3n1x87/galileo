@@ -31,7 +31,12 @@ impl DiskCache {
 
     fn tile_path(&self, source: u64, t: TileId) -> Option<PathBuf> {
         let r = self.root.as_ref()?;
-        Some(r.join(format!("{source:016x}")).join(t.z.to_string()).join(t.x.to_string()).join(t.y.to_string()))
+        Some(
+            r.join(format!("{source:016x}"))
+                .join(t.z.to_string())
+                .join(t.x.to_string())
+                .join(t.y.to_string()),
+        )
     }
 
     fn url_path(&self, url: &str) -> Option<PathBuf> {
@@ -117,13 +122,19 @@ fn write_atomic(path: &Path, data: &[u8]) {
 }
 
 fn collect_files(dir: &Path, out: &mut Vec<(PathBuf, u64, SystemTime)>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     for e in rd.flatten() {
         let Ok(md) = e.metadata() else { continue };
         if md.is_dir() {
             collect_files(&e.path(), out);
         } else {
-            out.push((e.path(), md.len(), md.modified().unwrap_or(SystemTime::UNIX_EPOCH)));
+            out.push((
+                e.path(),
+                md.len(),
+                md.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+            ));
         }
     }
 }

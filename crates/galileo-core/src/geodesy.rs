@@ -18,8 +18,7 @@ pub fn distance(a: LatLon, b: LatLon) -> f64 {
 
 /// Returns (distance m, initial azimuth deg, final azimuth deg).
 pub fn inverse(a: LatLon, b: LatLon) -> (f64, f64, f64) {
-    let (s12, azi1, azi2, _a12): (f64, f64, f64, f64) =
-        wgs84().inverse(a.lat, a.lon, b.lat, b.lon);
+    let (s12, azi1, azi2, _a12): (f64, f64, f64, f64) = wgs84().inverse(a.lat, a.lon, b.lat, b.lon);
     (s12, azi1, azi2)
 }
 
@@ -105,7 +104,12 @@ mod tests {
     #[test]
     fn densify() {
         let mut v = Vec::new();
-        densify_segment(LatLon::new(0.0, 0.0), LatLon::new(0.0, 10.0), 100_000.0, &mut v);
+        densify_segment(
+            LatLon::new(0.0, 0.0),
+            LatLon::new(0.0, 10.0),
+            100_000.0,
+            &mut v,
+        );
         assert_eq!(v.len(), 12);
     }
 }

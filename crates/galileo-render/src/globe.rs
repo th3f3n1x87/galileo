@@ -87,8 +87,6 @@ pub struct MeshKey {
 struct MeshEntry {
     key: MeshKey,
     center: DVec3,
-    min_h: f32,
-    max_h: f32,
     last_used: u64,
 }
 
@@ -175,7 +173,11 @@ impl Globe {
     }
 
     fn terrain_hash(&self) -> Option<u64> {
-        self.config.terrain.as_ref().filter(|t| t.usable()).map(|t| t.content_hash())
+        self.config
+            .terrain
+            .as_ref()
+            .filter(|t| t.usable())
+            .map(|t| t.content_hash())
     }
 
     /// Best available heightmap covering `p` (finest level first).
@@ -185,9 +187,13 @@ impl Globe {
         let max = src.max_zoom;
         let mut t = TileId::from_latlon(p, max);
         loop {
-            if let Some(TerrainEntry { state: TerrainState::Ready(h), .. }) =
-                self.terrain.get(&TileKey { source: hash, tile: t })
-            {
+            if let Some(TerrainEntry {
+                state: TerrainState::Ready(h),
+                ..
+            }) = self.terrain.get(&TileKey {
+                source: hash,
+                tile: t,
+            }) {
                 return Some((t, h));
             }
             t = t.parent()?;
@@ -213,10 +219,10 @@ impl Globe {
         let results: Vec<_> = self.loader.poll().collect();
         for r in results {
             if Some(r.key.source) == terrain_hash {
-                let e = self
-                    .terrain
-                    .entry(r.key)
-                    .or_insert(TerrainEntry { state: TerrainState::Queued, last_used: self.frame });
+                let e = self.terrain.entry(r.key).or_insert(TerrainEntry {
+                    state: TerrainState::Queued,
+                    last_used: self.frame,
+                });
                 e.state = match r.data {
                     TileData::Heights(h) => {
                         self.terrain_epoch += 1;
@@ -237,9 +243,15 @@ impl Globe {
 
     /// Ensure an imagery tile is requested; returns true if it is resident on the GPU.
     fn want_image(&mut self, src: &Arc<TileSource>, hash: u64, t: TileId, priority: f64) -> bool {
-        let key = TileKey { source: hash, tile: t };
+        let key = TileKey {
+            source: hash,
+            tile: t,
+        };
         let frame = self.frame;
-        let e = self.images.entry(key).or_insert(ImgEntry { state: ImgState::Queued, last_used: frame });
+        let e = self.images.entry(key).or_insert(ImgEntry {
+            state: ImgState::Queued,
+            last_used: frame,
+        });
         e.last_used = frame;
         match &e.state {
             ImgState::Resident => true,
@@ -257,11 +269,22 @@ impl Globe {
     }
 
     fn is_resident(&self, key: &TileKey) -> bool {
-        matches!(self.images.get(key), Some(ImgEntry { state: ImgState::Resident, .. }))
+        matches!(
+            self.images.get(key),
+            Some(ImgEntry {
+                state: ImgState::Resident,
+                ..
+            })
+        )
     }
 
     /// Finest resident texture for `t` from `src`, requesting `t` itself.
-    fn texture_for(&mut self, src: &Arc<TileSource>, t: TileId, priority: f64) -> Option<TileTexture> {
+    fn texture_for(
+        &mut self,
+        src: &Arc<TileSource>,
+        t: TileId,
+        priority: f64,
+    ) -> Option<TileTexture> {
         let hash = src.content_hash();
         let own = t.ancestor(src.max_zoom.min(MAX_IMAGERY_ZOOM));
         if own.z >= src.min_zoom {
@@ -269,24 +292,33 @@ impl Globe {
         }
         let mut a = own;
         loop {
-            let key = TileKey { source: hash, tile: a };
+            let key = TileKey {
+                source: hash,
+                tile: a,
+            };
             if self.is_resident(&key) {
                 if let Some(e) = self.images.get_mut(&key) {
                     e.last_used = self.frame;
                 }
-                return Some(TileTexture { key, rect: t.rect_in_ancestor(a) });
+                return Some(TileTexture {
+                    key,
+                    rect: t.rect_in_ancestor(a),
+                });
             }
             a = a.parent()?;
         }
     }
 
     fn want_terrain(&mut self, src: &Arc<TileSource>, hash: u64, t: TileId, priority: f64) {
-        let key = TileKey { source: hash, tile: t };
+        let key = TileKey {
+            source: hash,
+            tile: t,
+        };
         let frame = self.frame;
-        let e = self
-            .terrain
-            .entry(key)
-            .or_insert(TerrainEntry { state: TerrainState::Queued, last_used: frame });
+        let e = self.terrain.entry(key).or_insert(TerrainEntry {
+            state: TerrainState::Queued,
+            last_used: frame,
+        });
         e.last_used = frame;
         match &e.state {
             TerrainState::Queued => self.loader.request_key(key, src, priority),
@@ -298,22 +330,28 @@ impl Globe {
         }
     }
 
-    /// Height range used for culling a tile before/after its mesh exists.
+    /// Conservative height range of a tile for culling, from the finest heightmap covering it.
+    /// (Mesh ranges are not used: coarse meshes may be stale/flat while their children are not.)
     fn height_range(&self, t: TileId) -> (f64, f64) {
-        if let Some(m) = self.meshes.get(&t) {
-            return (m.min_h as f64, m.max_h as f64);
-        }
-        if self.config.terrain.is_none() || t.z < MIN_TERRAIN_TILE_ZOOM {
+        let Some(src) = self.config.terrain.as_ref().filter(|s| s.usable()) else {
             return (0.0, 0.0);
-        }
-        let mut p = t.parent();
-        while let Some(pt) = p {
-            if let Some(m) = self.meshes.get(&pt) {
-                return (m.min_h as f64, m.max_h as f64 + 50.0);
+        };
+        let hash = src.content_hash();
+        let exag = self.config.exaggeration as f64;
+        let mut a = Some(t.ancestor(src.max_zoom));
+        while let Some(at) = a {
+            if let Some(TerrainEntry {
+                state: TerrainState::Ready(h),
+                ..
+            }) = self.terrain.get(&TileKey {
+                source: hash,
+                tile: at,
+            }) {
+                return (h.min as f64 * exag - 10.0, h.max as f64 * exag + 10.0);
             }
-            p = pt.parent();
+            a = at.parent();
         }
-        (0.0, 9000.0 * self.config.exaggeration as f64)
+        (0.0, 9000.0 * exag)
     }
 
     fn bounding_sphere(&self, t: TileId) -> (DVec3, f64) {
@@ -375,15 +413,26 @@ impl Globe {
             self.want_terrain(&src, hash, tt, priority - 0.5);
             let mut a = Some(tt);
             while let Some(at) = a {
-                let key = TileKey { source: hash, tile: at };
-                if let Some(TerrainEntry { state: TerrainState::Ready(h), .. }) = self.terrain.get(&key) {
+                let key = TileKey {
+                    source: hash,
+                    tile: at,
+                };
+                if let Some(TerrainEntry {
+                    state: TerrainState::Ready(h),
+                    ..
+                }) = self.terrain.get(&key)
+                {
                     wanted_terrain = Some((key, h.clone()));
                     break;
                 }
                 a = at.parent();
             }
         }
-        let key = MeshKey { tile: t, terrain: wanted_terrain.as_ref().map(|w| w.0), exaggeration: exag };
+        let key = MeshKey {
+            tile: t,
+            terrain: wanted_terrain.as_ref().map(|w| w.0),
+            exaggeration: exag,
+        };
         let frame = self.frame;
         if let Some(m) = self.meshes.get_mut(&t) {
             // Keep an outdated mesh when the rebuild budget for this frame is exhausted.
@@ -394,14 +443,19 @@ impl Globe {
         }
         // A tile without any mesh is always built: it is needed to draw at all.
         *builds = builds.saturating_sub(1);
-        let sample = wanted_terrain
-            .as_ref()
-            .map(|(k, h)| TerrainSample { tile: k.tile, heights: h.as_ref() });
+        let sample = wanted_terrain.as_ref().map(|(k, h)| TerrainSample {
+            tile: k.tile,
+            heights: h.as_ref(),
+        });
         let mesh = build_tile_mesh(t, sample, self.config.exaggeration);
         let center = mesh.center;
         self.meshes.insert(
             t,
-            MeshEntry { key, center, min_h: mesh.min_h, max_h: mesh.max_h, last_used: frame },
+            MeshEntry {
+                key,
+                center,
+                last_used: frame,
+            },
         );
         uploads.push((t, Arc::new(mesh)));
         Some(center)
@@ -428,8 +482,13 @@ impl Globe {
         }
 
         // 2. Keep the coarse levels always available as fallback.
-        let base_sources: Vec<Arc<TileSource>> =
-            self.config.imagery.iter().cloned().filter(|s| s.usable()).collect();
+        let base_sources: Vec<Arc<TileSource>> = self
+            .config
+            .imagery
+            .iter()
+            .filter(|&s| s.usable())
+            .cloned()
+            .collect();
         for src in &base_sources {
             let hash = src.content_hash();
             for z in 0..=2u8 {
@@ -454,8 +513,13 @@ impl Globe {
         let eye_h = galileo_core::ellipsoid::ecef_to_lla(view.eye).alt.max(1.0);
         let mut builds = self.config.mesh_builds_per_frame;
         let imagery = self.config.imagery.clone().filter(|s| s.usable());
-        let overlays: Vec<Arc<TileSource>> =
-            self.config.overlays.iter().filter(|s| s.usable()).cloned().collect();
+        let overlays: Vec<Arc<TileSource>> = self
+            .config
+            .overlays
+            .iter()
+            .filter(|s| s.usable())
+            .cloned()
+            .collect();
         let mut max_zoom_drawn = 0;
         for (t, d) in selected {
             let priority = 100.0 - t.z as f64 * 2.0 - (d / eye_h).min(60.0);
@@ -463,10 +527,20 @@ impl Globe {
             else {
                 continue;
             };
-            let base = imagery.as_ref().and_then(|s| self.texture_for(s, t, priority));
-            let ov = overlays.iter().map(|s| self.texture_for(s, t, priority - 1.0)).collect();
+            let base = imagery
+                .as_ref()
+                .and_then(|s| self.texture_for(s, t, priority));
+            let ov = overlays
+                .iter()
+                .map(|s| self.texture_for(s, t, priority - 1.0))
+                .collect();
             max_zoom_drawn = max_zoom_drawn.max(t.z);
-            frame.draws.push(TileDraw { tile: t, center, base, overlays: ov });
+            frame.draws.push(TileDraw {
+                tile: t,
+                center,
+                base,
+                overlays: ov,
+            });
         }
 
         // 4. Eviction (least recently used first, never what was used this frame).
@@ -493,7 +567,8 @@ impl Globe {
             matches!(e.state, ImgState::Resident | ImgState::Ready(_)) || e.last_used + 600 > now
         });
         if self.meshes.len() > self.config.max_meshes {
-            let mut m: Vec<(TileId, u64)> = self.meshes.iter().map(|(k, e)| (*k, e.last_used)).collect();
+            let mut m: Vec<(TileId, u64)> =
+                self.meshes.iter().map(|(k, e)| (*k, e.last_used)).collect();
             m.sort_by_key(|(_, used)| *used);
             let excess = m.len() - self.config.max_meshes;
             for (t, used) in m.into_iter().take(excess) {
@@ -524,7 +599,8 @@ impl Globe {
             }
         }
         self.terrain.retain(|_, e| {
-            matches!(e.state, TerrainState::Ready(_) | TerrainState::Missing) || e.last_used + 600 > now
+            matches!(e.state, TerrainState::Ready(_) | TerrainState::Missing)
+                || e.last_used + 600 > now
         });
 
         self.loader.end_frame();

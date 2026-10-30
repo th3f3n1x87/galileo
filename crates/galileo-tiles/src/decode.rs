@@ -20,7 +20,12 @@ pub struct Heightmap {
 
 impl Heightmap {
     pub fn flat(size: u32) -> Self {
-        Self { size, data: vec![0.0; (size * size) as usize], min: 0.0, max: 0.0 }
+        Self {
+            size,
+            data: vec![0.0; (size * size) as usize],
+            min: 0.0,
+            max: 0.0,
+        }
     }
 
     /// Bilinear sample at tile-local normalized coordinates (u east, v south) in [0,1].
@@ -47,7 +52,11 @@ pub fn decode_image(bytes: &[u8]) -> Result<ImageTile, String> {
     let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
     let mut rgba = img.to_rgba8();
     let (w, h) = rgba.dimensions();
-    let size = if w == h && w.is_power_of_two() && (64..=512).contains(&w) { w } else { 256 };
+    let size = if w == h && w.is_power_of_two() && (64..=512).contains(&w) {
+        w
+    } else {
+        256
+    };
     if w != size || h != size {
         rgba = image::imageops::resize(&rgba, size, size, image::imageops::FilterType::Triangle);
     }
@@ -97,7 +106,9 @@ pub fn decode_heightmap(bytes: &[u8], enc: TerrainEncoding) -> Result<Heightmap,
     for p in rgb.pixels() {
         let [r, g, b] = p.0;
         let v = match enc {
-            TerrainEncoding::Terrarium => (r as f32 * 256.0 + g as f32 + b as f32 / 256.0) - 32768.0,
+            TerrainEncoding::Terrarium => {
+                (r as f32 * 256.0 + g as f32 + b as f32 / 256.0) - 32768.0
+            }
             TerrainEncoding::MapboxRgb => {
                 -10000.0 + ((r as u32) * 65536 + (g as u32) * 256 + b as u32) as f32 * 0.1
             }
@@ -108,7 +119,12 @@ pub fn decode_heightmap(bytes: &[u8], enc: TerrainEncoding) -> Result<Heightmap,
         max = max.max(v);
         data.push(v);
     }
-    Ok(Heightmap { size: w, data, min, max })
+    Ok(Heightmap {
+        size: w,
+        data,
+        min,
+        max,
+    })
 }
 
 #[cfg(test)]

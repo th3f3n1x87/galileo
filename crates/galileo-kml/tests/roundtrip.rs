@@ -16,32 +16,57 @@ fn sample_structure() {
     assert_eq!(cities.name(), "Città");
     assert_eq!(cities.children().len(), 2);
 
-    let Feature::Placemark(rome) = cities.at_path(&[0]).unwrap() else { panic!() };
+    let Feature::Placemark(rome) = cities.at_path(&[0]).unwrap() else {
+        panic!()
+    };
     assert_eq!(rome.common.id.as_deref(), Some("rome"));
-    assert!(rome.common.description.as_ref().unwrap().contains("<b>Capitale</b>"));
+    assert!(
+        rome.common
+            .description
+            .as_ref()
+            .unwrap()
+            .contains("<b>Capitale</b>")
+    );
     let view = rome.common.view.as_ref().unwrap();
     assert_eq!(view.range, 12000.0);
     assert_eq!(view.altitude_mode, AltitudeMode::RelativeToSeaFloor);
-    assert_eq!(rome.common.extended_data.as_ref().unwrap().data[0].value, "2873000");
-    let Some(Geometry::Point(p)) = &rome.geometry else { panic!() };
+    assert_eq!(
+        rome.common.extended_data.as_ref().unwrap().data[0].value,
+        "2873000"
+    );
+    let Some(Geometry::Point(p)) = &rome.geometry else {
+        panic!()
+    };
     assert_eq!(p.coord.lat, 41.9028);
 
-    let Feature::Placemark(milan) = cities.at_path(&[1]).unwrap() else { panic!() };
+    let Feature::Placemark(milan) = cities.at_path(&[1]).unwrap() else {
+        panic!()
+    };
     assert!(!milan.common.visibility);
     assert!(matches!(milan.common.time, Some(TimePrimitive::Stamp(_))));
 
-    let Feature::Placemark(area) = root.at_path(&[2]).unwrap() else { panic!() };
-    let Some(Geometry::Polygon(poly)) = &area.geometry else { panic!() };
+    let Feature::Placemark(area) = root.at_path(&[2]).unwrap() else {
+        panic!()
+    };
+    let Some(Geometry::Polygon(poly)) = &area.geometry else {
+        panic!()
+    };
     assert_eq!(poly.outer.len(), 5);
     assert_eq!(poly.inner.len(), 1);
     assert_eq!(poly.altitude_mode, AltitudeMode::RelativeToGround);
     assert!(area.common.extra.iter().any(|e| e.local() == "Region"));
 
-    let Feature::Placemark(track) = root.at_path(&[4]).unwrap() else { panic!() };
-    let Some(Geometry::Track { coords, .. }) = &track.geometry else { panic!() };
+    let Feature::Placemark(track) = root.at_path(&[4]).unwrap() else {
+        panic!()
+    };
+    let Some(Geometry::Track { coords, .. }) = &track.geometry else {
+        panic!()
+    };
     assert_eq!(coords.len(), 2);
 
-    let Feature::GroundOverlay(go) = root.at_path(&[5]).unwrap() else { panic!() };
+    let Feature::GroundOverlay(go) = root.at_path(&[5]).unwrap() else {
+        panic!()
+    };
     assert_eq!(go.lat_lon_box.unwrap().rotation, 5.0);
     assert_eq!(go.href.as_deref(), Some("files/overlay.png"));
 
@@ -62,8 +87,12 @@ fn kml_roundtrip_is_lossless() {
 #[test]
 fn kmz_roundtrip_with_resources() {
     let mut file = KmlFile::new(sample());
-    file.resources.insert("files/pin.png".into(), vec![0x89, b'P', b'N', b'G', 1, 2, 3]);
-    file.resources.insert("files/overlay.png".into(), vec![9; 1000]);
+    file.resources.insert(
+        "files/pin.png".into(),
+        vec![0x89, b'P', b'N', b'G', 1, 2, 3],
+    );
+    file.resources
+        .insert("files/overlay.png".into(), vec![9; 1000]);
     let bytes = file.to_kmz_bytes().unwrap();
     assert!(bytes.starts_with(b"PK"));
     let back = KmlFile::read_bytes(&bytes).unwrap();

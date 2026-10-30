@@ -9,7 +9,11 @@ pub fn parse_kml(src: &str) -> Result<Kml, KmlError> {
     if root.local() != "kml" {
         // Some generators omit <kml>; accept a bare feature as root.
         if let Some(f) = read_feature(&root) {
-            return Ok(Kml { root: f, root_attrs: Vec::new(), extra: Vec::new() });
+            return Ok(Kml {
+                root: f,
+                root_attrs: Vec::new(),
+                extra: Vec::new(),
+            });
         }
         return Err(KmlError::NotKml(root.name.clone()));
     }
@@ -25,7 +29,11 @@ pub fn parse_kml(src: &str) -> Result<Kml, KmlError> {
         extra.push(c.clone());
     }
     let root_feature = feature.unwrap_or_else(|| Kml::new("").root);
-    Ok(Kml { root: root_feature, root_attrs: root.attrs.clone(), extra })
+    Ok(Kml {
+        root: root_feature,
+        root_attrs: root.attrs.clone(),
+        extra,
+    })
 }
 
 fn parse_bool(s: &str) -> bool {
@@ -56,7 +64,11 @@ pub(crate) fn read_feature(e: &Element) -> Option<Feature> {
                     false
                 }
             });
-            Feature::Container(Container { kind, common, children })
+            Feature::Container(Container {
+                kind,
+                common,
+                children,
+            })
         }
         "Placemark" => {
             let mut geometry = None;
@@ -107,7 +119,10 @@ pub(crate) fn read_feature(e: &Element) -> Option<Feature> {
         }
         "NetworkLink" | "ScreenOverlay" | "PhotoOverlay" | "Tour" => {
             let common = read_common(e, &mut |_| false);
-            Feature::Raw { common, element: e.clone() }
+            Feature::Raw {
+                common,
+                element: e.clone(),
+            }
         }
         _ => return None,
     };
@@ -117,7 +132,10 @@ pub(crate) fn read_feature(e: &Element) -> Option<Feature> {
 /// Read the common feature fields; `specific` handles type-specific children
 /// and returns `true` when it consumed one.
 fn read_common(e: &Element, specific: &mut dyn FnMut(&Element) -> bool) -> Common {
-    let mut c = Common { id: e.attr("id").map(str::to_string), ..Default::default() };
+    let mut c = Common {
+        id: e.attr("id").map(str::to_string),
+        ..Default::default()
+    };
     for ch in e.elements() {
         let kml = matches!(ch.prefix(), "" | "kml");
         match ch.local() {
@@ -132,7 +150,9 @@ fn read_common(e: &Element, specific: &mut dyn FnMut(&Element) -> bool) -> Commo
             "StyleMap" if kml => c.styles.push(StyleSelector::StyleMap(read_style_map(ch))),
             "LookAt" | "Camera" if kml => c.view = Some(read_view(ch)),
             "TimeStamp" if kml => {
-                c.time = Some(TimePrimitive::Stamp(ch.child_text("when").unwrap_or_default()))
+                c.time = Some(TimePrimitive::Stamp(
+                    ch.child_text("when").unwrap_or_default(),
+                ))
             }
             "TimeSpan" if kml => {
                 c.time = Some(TimePrimitive::Span {
@@ -170,7 +190,11 @@ fn read_extended(e: &Element) -> ExtendedData {
 fn read_view(e: &Element) -> View {
     let v = |n: &str| e.child_text(n).and_then(|t| parse_f64(&t)).unwrap_or(0.0);
     View {
-        kind: if e.local() == "Camera" { ViewKind::Camera } else { ViewKind::LookAt },
+        kind: if e.local() == "Camera" {
+            ViewKind::Camera
+        } else {
+            ViewKind::LookAt
+        },
         lon: v("longitude"),
         lat: v("latitude"),
         alt: v("altitude"),
@@ -186,7 +210,10 @@ fn read_view(e: &Element) -> View {
 }
 
 pub(crate) fn read_style(e: &Element) -> Style {
-    let mut s = Style { id: e.attr("id").map(str::to_string), ..Default::default() };
+    let mut s = Style {
+        id: e.attr("id").map(str::to_string),
+        ..Default::default()
+    };
     let color = |c: &Element| c.child_text("color").and_then(|t| Color::from_kml(&t));
     let scale = |c: &Element| c.child_text("scale").and_then(|t| t.trim().parse().ok());
     for c in e.elements() {
@@ -208,7 +235,10 @@ pub(crate) fn read_style(e: &Element) -> Style {
                 s.icon = Some(is);
             }
             "LabelStyle" if c.is("LabelStyle") => {
-                s.label = Some(LabelStyle { color: color(c), scale: scale(c) })
+                s.label = Some(LabelStyle {
+                    color: color(c),
+                    scale: scale(c),
+                })
             }
             "LineStyle" if c.is("LineStyle") => {
                 s.line = Some(LineStyle {
@@ -230,7 +260,10 @@ pub(crate) fn read_style(e: &Element) -> Style {
 }
 
 fn read_style_map(e: &Element) -> StyleMap {
-    let mut m = StyleMap { id: e.attr("id").map(str::to_string), pairs: Vec::new() };
+    let mut m = StyleMap {
+        id: e.attr("id").map(str::to_string),
+        pairs: Vec::new(),
+    };
     for p in e.elements().filter(|p| p.is("Pair")) {
         let key = p.child_text("key").unwrap_or_else(|| "normal".into());
         if let Some(u) = p.child_text("styleUrl") {
@@ -276,7 +309,10 @@ pub fn parse_coordinates(s: &str) -> Vec<Coord> {
 
 fn read_line(e: &Element) -> LineString {
     LineString {
-        coords: e.child_text("coordinates").map(|t| parse_coordinates(&t)).unwrap_or_default(),
+        coords: e
+            .child_text("coordinates")
+            .map(|t| parse_coordinates(&t))
+            .unwrap_or_default(),
         altitude_mode: altitude_mode(e),
         extrude: e.child_text("extrude").is_some_and(|t| parse_bool(&t)),
         tessellate: e.child_text("tessellate").is_some_and(|t| parse_bool(&t)),
@@ -284,7 +320,9 @@ fn read_line(e: &Element) -> LineString {
 }
 
 fn altitude_mode(e: &Element) -> AltitudeMode {
-    e.child_any_ns("altitudeMode").map(|m| AltitudeMode::parse(&m.text())).unwrap_or_default()
+    e.child_any_ns("altitudeMode")
+        .map(|m| AltitudeMode::parse(&m.text()))
+        .unwrap_or_default()
 }
 
 fn ring_coords(e: Option<&Element>) -> Vec<Coord> {
@@ -326,7 +364,11 @@ pub(crate) fn read_geometry(e: &Element) -> Option<Geometry> {
         ("gx", "Track") | ("gx", "MultiTrack") => {
             let mut coords = Vec::new();
             collect_track_coords(e, &mut coords);
-            Geometry::Track { coords, altitude_mode: altitude_mode(e), raw: e.clone() }
+            Geometry::Track {
+                coords,
+                altitude_mode: altitude_mode(e),
+                raw: e.clone(),
+            }
         }
         ("" | "kml", "Model") => Geometry::Raw(e.clone()),
         _ => return None,
@@ -337,7 +379,11 @@ pub(crate) fn read_geometry(e: &Element) -> Option<Geometry> {
 fn collect_track_coords(e: &Element, out: &mut Vec<Coord>) {
     for c in e.elements() {
         if c.local() == "coord" {
-            let v: Vec<f64> = c.text().split_whitespace().filter_map(|t| t.parse().ok()).collect();
+            let v: Vec<f64> = c
+                .text()
+                .split_whitespace()
+                .filter_map(|t| t.parse().ok())
+                .collect();
             if v.len() >= 2 {
                 out.push(Coord::new(v[0], v[1], v.get(2).copied().unwrap_or(0.0)));
             }
@@ -354,7 +400,10 @@ mod tests {
     #[test]
     fn coordinates_variants() {
         let c = parse_coordinates(" 12.5,41.9,10\n  9.19,45.46 ");
-        assert_eq!(c, vec![Coord::new(12.5, 41.9, 10.0), Coord::new(9.19, 45.46, 0.0)]);
+        assert_eq!(
+            c,
+            vec![Coord::new(12.5, 41.9, 10.0), Coord::new(9.19, 45.46, 0.0)]
+        );
         let c = parse_coordinates("12.5, 41.9, 0 9.1 ,45.4");
         assert_eq!(c.len(), 2);
         assert_eq!(c[1].lat, 45.4);

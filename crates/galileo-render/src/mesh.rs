@@ -50,7 +50,11 @@ pub struct TerrainSample<'a> {
     pub heights: &'a Heightmap,
 }
 
-pub fn build_tile_mesh(tile: TileId, terrain: Option<TerrainSample>, exaggeration: f32) -> TileMesh {
+pub fn build_tile_mesh(
+    tile: TileId,
+    terrain: Option<TerrainSample>,
+    exaggeration: f32,
+) -> TileMesh {
     let rect = terrain.as_ref().map(|t| tile.rect_in_ancestor(t.tile));
     let n = GRID as usize;
     let mut lls = Vec::with_capacity(n * n);
@@ -94,7 +98,10 @@ pub fn build_tile_mesh(tile: TileId, terrain: Option<TerrainSample>, exaggeratio
     let push_skirt = |i: usize, j: usize, vertices: &mut Vec<GlobeVertex>| {
         let k = j * n + i;
         let p = lla_to_ecef(lls[k].lat, lls[k].lon, hs[k] as f64 - skirt) - center;
-        vertices.push(GlobeVertex { pos: p.as_vec3().to_array(), uv: vertices[k].uv });
+        vertices.push(GlobeVertex {
+            pos: p.as_vec3().to_array(),
+            uv: vertices[k].uv,
+        });
     };
     for i in 0..n {
         push_skirt(i, 0, &mut vertices);
@@ -108,7 +115,12 @@ pub fn build_tile_mesh(tile: TileId, terrain: Option<TerrainSample>, exaggeratio
     for j in 0..n {
         push_skirt(n - 1, j, &mut vertices);
     }
-    TileMesh { center, vertices, min_h, max_h }
+    TileMesh {
+        center,
+        vertices,
+        min_h,
+        max_h,
+    }
 }
 
 /// Index buffer shared by every tile mesh (same topology).
@@ -139,7 +151,13 @@ pub fn tile_indices() -> Vec<u16> {
         // left edge
         quad(&mut idx, left + j, j * n, left + j + 1, (j + 1) * n);
         // right edge
-        quad(&mut idx, j * n + n - 1, right + j, (j + 1) * n + n - 1, right + j + 1);
+        quad(
+            &mut idx,
+            j * n + n - 1,
+            right + j,
+            (j + 1) * n + n - 1,
+            right + j + 1,
+        );
     }
     idx
 }
@@ -178,7 +196,12 @@ impl OverlayBuilder {
         for w in pts.windows(2) {
             let a = self.rel(w[0]);
             let b = self.rel(w[1]);
-            let v = |pos, other, side: f32| LineVertex { pos, other, side_width: [side, width], color };
+            let v = |pos, other, side: f32| LineVertex {
+                pos,
+                other,
+                side_width: [side, width],
+                color,
+            };
             let (a0, a1) = (v(a, b, 1.0), v(a, b, -1.0));
             let (b0, b1) = (v(b, a, -1.0), v(b, a, 1.0));
             self.mesh.lines.extend_from_slice(&[a0, a1, b0, a1, b1, b0]);
@@ -249,11 +272,18 @@ pub fn triangulate_polygon(
     let Ok(tris) = earcutr::earcut(&flat, &hole_idx, 2) else {
         return (Vec::new(), Vec::new());
     };
-    let mut verts: Vec<LatLon> = pts.iter().map(|p| LatLon::new(p.lat, unwrap(p.lon))).collect();
+    let mut verts: Vec<LatLon> = pts
+        .iter()
+        .map(|p| LatLon::new(p.lat, unwrap(p.lon)))
+        .collect();
     let mut out = Vec::with_capacity(tris.len());
     let mut midpoint_cache = std::collections::HashMap::new();
-    let mut stack: Vec<([u32; 3], u8)> =
-        tris.chunks_exact(3).map(|t| ([t[0] as u32, t[1] as u32, t[2] as u32], 0)).collect();
+    let mut stack: Vec<([u32; 3], u8)> = tris
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|t| ([t[0] as u32, t[1] as u32, t[2] as u32], 0))
+        .collect();
     let budget = 200_000usize;
     while let Some((t, depth)) = stack.pop() {
         let p = |i: u32, verts: &Vec<LatLon>| verts[i as usize];
@@ -263,7 +293,11 @@ pub fn triangulate_polygon(
             len(p(t[1], &verts), p(t[2], &verts)),
             len(p(t[2], &verts), p(t[0], &verts)),
         ];
-        let (k, &m) = e.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap();
+        let (k, &m) = e
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .unwrap();
         if m <= max_edge_deg || depth > 16 || out.len() + stack.len() * 3 > budget {
             out.extend_from_slice(&t);
             continue;
@@ -273,7 +307,10 @@ pub fn triangulate_polygon(
         let mid = *midpoint_cache.entry(key).or_insert_with(|| {
             let pa = verts[a as usize];
             let pb = verts[b as usize];
-            verts.push(LatLon::new((pa.lat + pb.lat) * 0.5, (pa.lon + pb.lon) * 0.5));
+            verts.push(LatLon::new(
+                (pa.lat + pb.lat) * 0.5,
+                (pa.lon + pb.lon) * 0.5,
+            ));
             (verts.len() - 1) as u32
         });
         stack.push(([a, mid, c], depth + 1));
@@ -298,7 +335,12 @@ mod tests {
     #[test]
     fn polygon_with_hole() {
         let sq = |a: f64, b: f64| {
-            vec![LatLon::new(a, a), LatLon::new(a, b), LatLon::new(b, b), LatLon::new(b, a)]
+            vec![
+                LatLon::new(a, a),
+                LatLon::new(a, b),
+                LatLon::new(b, b),
+                LatLon::new(b, a),
+            ]
         };
         let (v, i) = triangulate_polygon(&sq(0.0, 10.0), &[sq(4.0, 6.0)], 100.0);
         assert_eq!(v.len(), 8);
