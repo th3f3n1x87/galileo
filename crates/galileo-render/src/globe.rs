@@ -5,10 +5,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gaia_core::camera::ViewState;
-use gaia_core::ellipsoid::lla_to_ecef;
-use gaia_core::{DVec3, LatLon, TileId};
-use gaia_tiles::{Heightmap, ImageTile, TileData, TileKey, TileLoader, TileSource};
+use galileo_core::camera::ViewState;
+use galileo_core::ellipsoid::lla_to_ecef;
+use galileo_core::{DVec3, LatLon, TileId};
+use galileo_tiles::{Heightmap, ImageTile, TileData, TileKey, TileLoader, TileSource};
 
 use crate::mesh::{TerrainSample, TileMesh, build_tile_mesh};
 
@@ -196,7 +196,7 @@ impl Globe {
 
     /// Terrain height (meters, exaggerated) at a position, from the finest loaded data.
     pub fn height_at(&self, p: LatLon) -> f64 {
-        if p.lat.abs() > gaia_core::tile::MAX_MERCATOR_LAT {
+        if p.lat.abs() > galileo_core::tile::MAX_MERCATOR_LAT {
             return 0.0;
         }
         match self.best_heightmap(p) {
@@ -451,7 +451,7 @@ impl Globe {
             .unwrap_or(19)
             .clamp(4, MAX_IMAGERY_ZOOM);
         let selected = self.select(view, max_z);
-        let eye_h = gaia_core::ellipsoid::ecef_to_lla(view.eye).alt.max(1.0);
+        let eye_h = galileo_core::ellipsoid::ecef_to_lla(view.eye).alt.max(1.0);
         let mut builds = self.config.mesh_builds_per_frame;
         let imagery = self.config.imagery.clone().filter(|s| s.usable());
         let overlays: Vec<Arc<TileSource>> =

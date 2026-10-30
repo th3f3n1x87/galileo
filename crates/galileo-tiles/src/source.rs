@@ -2,7 +2,7 @@
 
 use std::hash::{Hash, Hasher};
 
-use gaia_core::TileId;
+use galileo_core::TileId;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

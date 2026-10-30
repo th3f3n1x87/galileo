@@ -58,7 +58,7 @@ impl Geocoder {
     pub fn new(base_url: &str, language: &str) -> Self {
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(15)))
-            .user_agent(concat!("GaiaEarth/", env!("CARGO_PKG_VERSION"), " (desktop virtual globe)"))
+            .user_agent(concat!("Galileo/", env!("CARGO_PKG_VERSION"), " (desktop virtual globe)"))
             .build();
         Self {
             agent: ureq::Agent::new_with_config(config),

@@ -1,5 +1,5 @@
 [package]
-name = "gaia-tiles"
+name = "galileo-tiles"
 description = "Tile sources, fetching, caching and decoding"
 version.workspace = true
 edition.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-gaia-core.workspace = true
+galileo-core.workspace = true
 serde.workspace = true
 image.workspace = true
 ureq.workspace = true

@@ -1,4 +1,4 @@
-//! Core math for Gaia Earth: WGS84 ellipsoid, geodesics, Web Mercator tiles,
+//! Core math for Galileo: WGS84 ellipsoid, geodesics, Web Mercator tiles,
 //! the orbit camera and coordinate formatting. Everything here is `f64` and GPU-free.
 
 pub mod camera;

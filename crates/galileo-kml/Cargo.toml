@@ -1,6 +1,6 @@
 [package]
-name = "gaia-core"
-description = "Geodesy, tile math and camera for Gaia Earth"
+name = "galileo-kml"
+description = "KML/KMZ data model, parser and writer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,6 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-glam.workspace = true
-geographiclib-rs.workspace = true
-serde.workspace = true
+quick-xml.workspace = true
+zip.workspace = true
+thiserror.workspace = true

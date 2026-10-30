@@ -1,4 +1,4 @@
-//! wgpu renderer for the Gaia Earth globe.
+//! wgpu renderer for the Galileo globe.
 //!
 //! - [`globe::Globe`] (CPU): LOD selection, tile residency, terrain meshes, height queries.
 //! - [`gpu::GlobeRenderer`] (GPU): pipelines and resources, stored in egui-wgpu callback resources.

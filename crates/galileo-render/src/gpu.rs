@@ -12,9 +12,9 @@ use bytemuck::{Pod, Zeroable};
 use eframe::egui_wgpu::{self, CallbackResources, ScreenDescriptor};
 use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
-use gaia_core::camera::ViewState;
-use gaia_core::{DVec3, TileId};
-use gaia_tiles::{ImageTile, TileKey};
+use galileo_core::camera::ViewState;
+use galileo_core::{DVec3, TileId};
+use galileo_tiles::{ImageTile, TileKey};
 use parking_lot::Mutex;
 
 use crate::globe::GlobeFrame;
@@ -635,7 +635,7 @@ impl GlobeRenderer {
         uniforms.push(DrawUniform {
             mvp: [
                 f.x, f.y, f.z, 0.0, r.x, r.y, r.z, 0.0, u.x, u.y, u.z, 0.0, c.x, c.y, c.z,
-                gaia_core::ellipsoid::MEAN_RADIUS as f32,
+                galileo_core::ellipsoid::MEAN_RADIUS as f32,
             ],
             rect: [55_000.0, 0.0, 0.0, 0.0],
             tint: [1.0; 4],
@@ -808,10 +808,10 @@ impl GlobeRenderer {
 /// Fill the mercator gap around a pole (|lat| > 85.05°).
 fn polar_cap(north: bool) -> OverlayMesh {
     use crate::mesh::OverlayBuilder;
-    use gaia_core::ellipsoid::lla_to_ecef;
+    use galileo_core::ellipsoid::lla_to_ecef;
     let sign = if north { 1.0 } else { -1.0 };
     let color = if north { [196, 210, 222, 255] } else { [232, 238, 244, 255] };
-    let lats = [gaia_core::tile::MAX_MERCATOR_LAT - 0.02, 87.0, 88.5, 89.5, 90.0];
+    let lats = [galileo_core::tile::MAX_MERCATOR_LAT - 0.02, 87.0, 88.5, 89.5, 90.0];
     let mut pts = Vec::new();
     let steps = 120;
     for &lat in &lats {

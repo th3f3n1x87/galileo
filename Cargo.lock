@@ -1315,18 +1315,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "gaia"
+name = "galileo"
 version = "0.1.0"
 dependencies = [
  "arboard",
  "crossbeam-channel",
  "directories",
  "eframe",
- "gaia-core",
- "gaia-kml",
- "gaia-render",
- "gaia-services",
- "gaia-tiles",
+ "galileo-core",
+ "galileo-kml",
+ "galileo-render",
+ "galileo-services",
+ "galileo-tiles",
  "glam",
  "image",
  "rfd",
@@ -1338,7 +1338,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gaia-core"
+name = "galileo-core"
 version = "0.1.0"
 dependencies = [
  "geographiclib-rs",
@@ -1347,7 +1347,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gaia-kml"
+name = "galileo-kml"
 version = "0.1.0"
 dependencies = [
  "quick-xml 0.42.0",
@@ -1356,14 +1356,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "gaia-render"
+name = "galileo-render"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
  "earcutr",
  "eframe",
- "gaia-core",
- "gaia-tiles",
+ "galileo-core",
+ "galileo-tiles",
  "glam",
  "lru",
  "parking_lot 0.13.0",
@@ -1371,7 +1371,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gaia-services"
+name = "galileo-services"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -1382,11 +1382,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "gaia-tiles"
+name = "galileo-tiles"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
- "gaia-core",
+ "galileo-core",
  "image",
  "parking_lot 0.13.0",
  "serde",

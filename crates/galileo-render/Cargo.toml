@@ -1,5 +1,5 @@
 [package]
-name = "gaia-render"
+name = "galileo-render"
 description = "wgpu globe and overlay renderer"
 version.workspace = true
 edition.workspace = true
@@ -9,8 +9,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-gaia-core.workspace = true
-gaia-tiles.workspace = true
+galileo-core.workspace = true
+galileo-tiles.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 lru.workspace = true

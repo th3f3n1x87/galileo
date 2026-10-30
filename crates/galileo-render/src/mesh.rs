@@ -1,9 +1,9 @@
 //! CPU-side geometry: terrain tile meshes and vector overlay batches.
 
 use bytemuck::{Pod, Zeroable};
-use gaia_core::ellipsoid::lla_to_ecef;
-use gaia_core::{DVec3, LatLon, TileId};
-use gaia_tiles::Heightmap;
+use galileo_core::ellipsoid::lla_to_ecef;
+use galileo_core::{DVec3, LatLon, TileId};
+use galileo_tiles::Heightmap;
 
 /// Grid resolution of a terrain tile (vertices per side).
 pub const GRID: u32 = 33;

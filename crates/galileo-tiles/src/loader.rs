@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use crossbeam_channel::{Receiver, Sender};
-use gaia_core::TileId;
+use galileo_core::TileId;
 use parking_lot::{Condvar, Mutex};
 
 use crate::cache::DiskCache;
@@ -71,7 +71,7 @@ impl Http {
     pub fn new(cache: DiskCache) -> Self {
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(20)))
-            .user_agent(concat!("GaiaEarth/", env!("CARGO_PKG_VERSION"), " (desktop virtual globe)"))
+            .user_agent(concat!("Galileo/", env!("CARGO_PKG_VERSION"), " (desktop virtual globe)"))
             .max_idle_connections_per_host(8)
             .build();
         Self { agent: ureq::Agent::new_with_config(config), cache, bytes_downloaded: AtomicU64::new(0) }
@@ -272,7 +272,7 @@ fn load(http: &Http, source: &TileSource, key: TileKey) -> TileData {
 mod tests {
     use super::*;
 
-    /// Live network check: `cargo test -p gaia-tiles -- --ignored`
+    /// Live network check: `cargo test -p galileo-tiles -- --ignored`
     #[test]
     #[ignore]
     fn fetch_real_tiles() {

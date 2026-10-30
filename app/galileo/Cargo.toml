@@ -1,6 +1,6 @@
 [package]
-name = "gaia"
-description = "Gaia Earth - a fast virtual globe"
+name = "galileo"
+description = "Galileo - a fast virtual globe"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,15 +9,15 @@ repository.workspace = true
 rust-version.workspace = true
 
 [[bin]]
-name = "gaia"
+name = "galileo"
 path = "src/main.rs"
 
 [dependencies]
-gaia-core.workspace = true
-gaia-kml.workspace = true
-gaia-tiles.workspace = true
-gaia-render.workspace = true
-gaia-services.workspace = true
+galileo-core.workspace = true
+galileo-kml.workspace = true
+galileo-tiles.workspace = true
+galileo-render.workspace = true
+galileo-services.workspace = true
 eframe.workspace = true
 glam.workspace = true
 serde.workspace = true

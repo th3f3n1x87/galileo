@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use gaia_core::TileId;
+use galileo_core::TileId;
 
 #[derive(Clone, Debug)]
 pub struct DiskCache {
