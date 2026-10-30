@@ -1,5 +1,7 @@
 # Galileo
 
+![Galileo – Monte Rosa in 3D](docs/screenshot.png)
+
 Globo virtuale desktop ad alte prestazioni scritto in Rust, con funzionalità ispirate a Google Earth:
 globo 3D con immagini satellitari e terreno, import/export **KML/KMZ**, luoghi, ricerca, misure e disegno.
 
