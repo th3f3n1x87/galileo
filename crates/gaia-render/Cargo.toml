@@ -1,5 +1,5 @@
 [package]
-name = "geora-render"
+name = "gaia-render"
 description = "wgpu globe and overlay renderer"
 version.workspace = true
 edition.workspace = true
@@ -9,11 +9,12 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-geora-core.workspace = true
-geora-tiles.workspace = true
+gaia-core.workspace = true
+gaia-tiles.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
 lru.workspace = true
 earcutr.workspace = true
 tracing.workspace = true
 eframe.workspace = true
+parking_lot.workspace = true

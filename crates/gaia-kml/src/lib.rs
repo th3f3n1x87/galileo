@@ -1,4 +1,4 @@
-//! KML 2.2 / KMZ support for Geora Earth.
+//! KML 2.2 / KMZ support for Gaia Earth.
 //!
 //! - [`parse_kml`] / [`write_kml`] convert between text and the typed [`model`].
 //! - [`KmlFile`] adds KMZ packaging: the main document plus embedded resources (icons, overlays).

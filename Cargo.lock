@@ -1315,28 +1315,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "geographiclib-rs"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5a7f08910fd98737a6eda7568e7c5e645093e073328eeef49758cfe8b0489c7"
-dependencies = [
- "accurate",
- "libm",
-]
-
-[[package]]
-name = "geora"
+name = "gaia"
 version = "0.1.0"
 dependencies = [
  "arboard",
  "crossbeam-channel",
  "directories",
  "eframe",
- "geora-core",
- "geora-kml",
- "geora-render",
- "geora-services",
- "geora-tiles",
+ "gaia-core",
+ "gaia-kml",
+ "gaia-render",
+ "gaia-services",
+ "gaia-tiles",
  "glam",
  "image",
  "rfd",
@@ -1348,7 +1338,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "geora-core"
+name = "gaia-core"
 version = "0.1.0"
 dependencies = [
  "geographiclib-rs",
@@ -1357,7 +1347,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "geora-kml"
+name = "gaia-kml"
 version = "0.1.0"
 dependencies = [
  "quick-xml 0.42.0",
@@ -1366,21 +1356,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "geora-render"
+name = "gaia-render"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
  "earcutr",
  "eframe",
- "geora-core",
- "geora-tiles",
+ "gaia-core",
+ "gaia-tiles",
  "glam",
  "lru",
+ "parking_lot 0.13.0",
  "tracing",
 ]
 
 [[package]]
-name = "geora-services"
+name = "gaia-services"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -1391,16 +1382,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "geora-tiles"
+name = "gaia-tiles"
 version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
- "geora-core",
+ "gaia-core",
  "image",
  "parking_lot 0.13.0",
  "serde",
  "tracing",
  "ureq",
+]
+
+[[package]]
+name = "geographiclib-rs"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c5a7f08910fd98737a6eda7568e7c5e645093e073328eeef49758cfe8b0489c7"
+dependencies = [
+ "accurate",
+ "libm",
 ]
 
 [[package]]

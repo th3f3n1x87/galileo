@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/geora-core",
-    "crates/geora-kml",
-    "crates/geora-tiles",
-    "crates/geora-render",
-    "crates/geora-services",
-    "app/geora",
+    "crates/gaia-core",
+    "crates/gaia-kml",
+    "crates/gaia-tiles",
+    "crates/gaia-render",
+    "crates/gaia-services",
+    "app/gaia",
 ]
 
 [workspace.package]
@@ -14,15 +14,15 @@ version = "0.1.0"
 edition = "2024"
 license = "LicenseRef-Proprietary"
 authors = ["th3f3n1x87"]
-repository = "https://github.com/th3f3n1x87/geora-earth"
+repository = "https://github.com/th3f3n1x87/gaia-earth"
 rust-version = "1.88"
 
 [workspace.dependencies]
-geora-core = { path = "crates/geora-core" }
-geora-kml = { path = "crates/geora-kml" }
-geora-tiles = { path = "crates/geora-tiles" }
-geora-render = { path = "crates/geora-render" }
-geora-services = { path = "crates/geora-services" }
+gaia-core = { path = "crates/gaia-core" }
+gaia-kml = { path = "crates/gaia-kml" }
+gaia-tiles = { path = "crates/gaia-tiles" }
+gaia-render = { path = "crates/gaia-render" }
+gaia-services = { path = "crates/gaia-services" }
 
 glam = { version = "0.34", features = ["bytemuck", "serde"] }
 geographiclib-rs = "0.2"

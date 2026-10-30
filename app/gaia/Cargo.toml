@@ -1,6 +1,6 @@
 [package]
-name = "geora"
-description = "Geora Earth - a fast virtual globe"
+name = "gaia"
+description = "Gaia Earth - a fast virtual globe"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,15 +9,15 @@ repository.workspace = true
 rust-version.workspace = true
 
 [[bin]]
-name = "geora"
+name = "gaia"
 path = "src/main.rs"
 
 [dependencies]
-geora-core.workspace = true
-geora-kml.workspace = true
-geora-tiles.workspace = true
-geora-render.workspace = true
-geora-services.workspace = true
+gaia-core.workspace = true
+gaia-kml.workspace = true
+gaia-tiles.workspace = true
+gaia-render.workspace = true
+gaia-services.workspace = true
 eframe.workspace = true
 glam.workspace = true
 serde.workspace = true

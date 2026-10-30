@@ -1,4 +1,4 @@
-use geora_kml::*;
+use gaia_kml::*;
 
 const SAMPLE: &str = include_str!("../../../samples/sample.kml");
 
@@ -10,7 +10,7 @@ fn sample() -> Kml {
 fn sample_structure() {
     let kml = sample();
     let root = &kml.root;
-    assert_eq!(root.name(), "Geora sample");
+    assert_eq!(root.name(), "Gaia sample");
     assert_eq!(root.common().styles.len(), 5);
     let cities = root.at_path(&[0]).unwrap();
     assert_eq!(cities.name(), "Città");
@@ -74,7 +74,7 @@ fn kmz_roundtrip_with_resources() {
 
 #[test]
 fn save_and_open_files() {
-    let dir = std::env::temp_dir().join(format!("geora-kml-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("gaia-kml-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = KmlFile::new(sample());
     for name in ["out.kml", "out.kmz"] {
