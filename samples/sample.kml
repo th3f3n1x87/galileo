@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+  <name>Geora sample</name>
+  <open>1</open>
+  <description>Sample document exercising the supported KML features.</description>
+  <Style id="sn_pin">
+    <IconStyle>
+      <color>ff00ffff</color>
+      <scale>1.1</scale>
+      <Icon><href>files/pin.png</href></Icon>
+      <hotSpot x="20" y="2" xunits="pixels" yunits="pixels"/>
+    </IconStyle>
+    <LabelStyle><scale>0.9</scale></LabelStyle>
+  </Style>
+  <Style id="sh_pin">
+    <IconStyle><scale>1.3</scale><Icon><href>files/pin.png</href></Icon></IconStyle>
+  </Style>
+  <StyleMap id="msn_pin">
+    <Pair><key>normal</key><styleUrl>#sn_pin</styleUrl></Pair>
+    <Pair><key>highlight</key><styleUrl>#sh_pin</styleUrl></Pair>
+  </StyleMap>
+  <Style id="route">
+    <LineStyle><color>ff0000ff</color><width>3</width></LineStyle>
+  </Style>
+  <Style id="area">
+    <LineStyle><color>ffffffff</color><width>2</width></LineStyle>
+    <PolyStyle><color>7f00ff00</color></PolyStyle>
+    <BalloonStyle><text>$[name]: $[description]</text></BalloonStyle>
+  </Style>
+  <Folder>
+    <name>Città</name>
+    <open>1</open>
+    <Placemark id="rome">
+      <name>Roma</name>
+      <description><![CDATA[<b>Capitale</b> d'Italia & sede del <i>Colosseo</i>]]></description>
+      <LookAt>
+        <longitude>12.4964</longitude><latitude>41.9028</latitude><altitude>0</altitude>
+        <heading>0</heading><tilt>45</tilt><range>12000</range>
+        <gx:altitudeMode>relativeToSeaFloor</gx:altitudeMode>
+      </LookAt>
+      <styleUrl>#msn_pin</styleUrl>
+      <ExtendedData>
+        <Data name="population"><displayName>Popolazione</displayName><value>2873000</value></Data>
+      </ExtendedData>
+      <Point><coordinates>12.4964,41.9028,0</coordinates></Point>
+    </Placemark>
+    <Placemark>
+      <name>Milano</name>
+      <visibility>0</visibility>
+      <TimeStamp><when>2026-01-01</when></TimeStamp>
+      <styleUrl>#msn_pin</styleUrl>
+      <Point><coordinates>9.19,45.4642,0</coordinates></Point>
+    </Placemark>
+  </Folder>
+  <Placemark>
+    <name>Roma - Milano</name>
+    <styleUrl>#route</styleUrl>
+    <LineString>
+      <tessellate>1</tessellate>
+      <coordinates>
+        12.4964,41.9028,0 11.2558,43.7696,0
+        11.3426,44.4949,0 9.19,45.4642,0
+      </coordinates>
+    </LineString>
+  </Placemark>
+  <Placemark>
+    <name>Area con foro</name>
+    <styleUrl>#area</styleUrl>
+    <Region>
+      <LatLonAltBox><north>43</north><south>42</south><east>12</east><west>11</west></LatLonAltBox>
+      <Lod><minLodPixels>128</minLodPixels></Lod>
+    </Region>
+    <Polygon>
+      <extrude>1</extrude>
+      <altitudeMode>relativeToGround</altitudeMode>
+      <outerBoundaryIs><LinearRing><coordinates>11,42,100 12,42,100 12,43,100 11,43,100 11,42,100</coordinates></LinearRing></outerBoundaryIs>
+      <innerBoundaryIs><LinearRing><coordinates>11.4,42.4,100 11.6,42.4,100 11.6,42.6,100 11.4,42.6,100 11.4,42.4,100</coordinates></LinearRing></innerBoundaryIs>
+    </Polygon>
+  </Placemark>
+  <Placemark>
+    <name>Multi</name>
+    <MultiGeometry>
+      <Point><coordinates>10,44</coordinates></Point>
+      <LineString><coordinates>10,44 10.5,44.5</coordinates></LineString>
+    </MultiGeometry>
+  </Placemark>
+  <Placemark>
+    <name>Traccia GPS</name>
+    <gx:Track>
+      <when>2026-05-01T10:00:00Z</when><when>2026-05-01T10:05:00Z</when>
+      <gx:coord>12.0 42.0 50</gx:coord><gx:coord>12.1 42.05 60</gx:coord>
+    </gx:Track>
+  </Placemark>
+  <GroundOverlay>
+    <name>Overlay</name>
+    <color>bfffffff</color>
+    <Icon><href>files/overlay.png</href></Icon>
+    <LatLonBox><north>44.1</north><south>44</south><east>11.1</east><west>11</west><rotation>5</rotation></LatLonBox>
+  </GroundOverlay>
+  <NetworkLink>
+    <name>Link remoto</name>
+    <Link><href>https://example.com/data.kml</href><refreshMode>onInterval</refreshMode></Link>
+  </NetworkLink>
+</Document>
+</kml>
