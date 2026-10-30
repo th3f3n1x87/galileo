@@ -1,0 +1,53 @@
+# Handoff
+
+Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa fare dopo.
+
+## Stato al 2026-10-30 — v0.1.0
+
+- Repo privato: `th3f3n1x87/galileo` (branch `main`, tag `v0.1.0`).
+- Nome definitivo del progetto: **Galileo** (in precedenza Geora, poi Gaia: non riusare quei nomi).
+- Cartella di lavoro: `E:\dev\Galileo` (rinominata da `E:\dev\Geora` a fine sessione).
+- Piattaforma: Windows 11, Rust 1.99, wgpu 30 (via eframe 0.37), egui 0.37.
+
+### Verificato in questa sessione
+- `cargo test --workspace` verde (geodesia, tile, camera, KML/KMZ round-trip, stili, decodifica terreno, geocoding).
+- Test di rete (`--ignored`): download dei tile Esri e Terrarium e ricerca Nominatim funzionano.
+- `cargo clippy --workspace --all-targets` senza warning.
+- Verifiche visive con `GALILEO_AUTOSHOT`: globo intero, Roma a 1,5 km con tilt, Cervino in 3D con terreno, sample.kml (albero, percorso, poligono con foro, MultiGeometry, traccia). Circa 60 FPS (vsync) in debug.
+
+### Non verificato o noto
+- Le interazioni manuali (drag dei vertici, drag & drop nell'albero, dialoghi file, screenshot da menu) sono implementate ma non provate a mano: **da provare per prime**.
+- Rendering dei GroundOverlay verificato solo nel codice: il campione non include l'immagine `files/overlay.png`.
+- Le icone remote (per esempio i pushpin di Google) si caricano via HTTP. Finché non arrivano, al loro posto c'è un pin disegnato.
+- La ricostruzione degli overlay KML quando arriva nuovo terreno rifà tutto il layer (throttling 1 s): con file molto grandi (>100k vertici) può rallentare.
+- Linee "clampToGround" con terreno molto ripido possono intersecare il suolo: non c'è vero draping, solo densificazione e bias di profondità.
+- Le calotte polari (>85.05°) sono colori piatti.
+- Linux e macOS non sono mai stati compilati.
+
+## Regole concordate con l'utente
+- **GitHub Actions solo manuali** (`workflow_dispatch`): i test si fanno in locale. La CI parte solo quando l'utente dice "facciamo test con rilascio" (`gh workflow run ci.yml`).
+- Release locali: `pwsh scripts/release.ps1 -Version X.Y.Z` (test, build, zip, tag, `gh release create`).
+- UI in italiano, codice e commenti in inglese, Conventional Commits.
+
+## Prossimi passi consigliati (in ordine)
+1. Prova manuale guidata con l'utente: disegno di percorso e poligono, modifica dei vertici, salvataggio in KMZ e riapertura, drag & drop nell'albero, screenshot.
+2. Icona nell'eseguibile (`winresource` + `assets/galileo.ico`) e associazione dei file .kml/.kmz.
+3. Slider temporale (TimeSpan/TimeStamp) e NetworkLink con refresh (v0.2, vedi ROADMAP).
+4. Generazione delle mesh terreno su thread worker e ricostruzione incrementale degli overlay.
+5. Build Linux e macOS (`gh workflow run ci.yml -f all_platforms=true`, solo su richiesta).
+
+## Comandi utili
+```powershell
+cargo run --release -p galileo                       # avvio
+cargo run -p galileo -- samples\sample.kml            # con un file
+$env:GALILEO_VIEW="45.97,7.66,9000,70,200"; $env:GALILEO_AUTOSHOT="shot.png;20"; cargo run -p galileo
+cargo test --workspace; cargo clippy --workspace --all-targets -- -D warnings
+cargo test -p galileo-tiles -p galileo-services -- --ignored   # rete
+```
+
+## Mappa del codice
+- Camera e precisione: `crates/galileo-core/src/camera.rs`
+- LOD, residenza tile, terreno: `crates/galileo-render/src/globe.rs`
+- Pipeline GPU e shader: `crates/galileo-render/src/gpu.rs`, `crates/galileo-render/src/shaders/`
+- KML → geometria: `app/galileo/src/overlays.rs`
+- Stato dell'app e viewport: `app/galileo/src/app.rs`; UI: `app/galileo/src/ui.rs`; navigazione: `app/galileo/src/nav.rs`

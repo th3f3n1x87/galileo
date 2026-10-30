@@ -1,0 +1,36 @@
+# Manual only. Normally releases are built locally and uploaded with scripts/release.ps1.
+# Use this when a clean CI build is wanted: gh workflow run release.yml -f tag=v0.1.0
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and attach artifacts to (e.g. v0.1.0)"
+        required: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace
+      - run: cargo build --release -p galileo
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "galileo-${{ inputs.tag }}-windows-x64"
+          New-Item -ItemType Directory -Force dist/$name | Out-Null
+          Copy-Item target/release/galileo.exe, README.md, LICENSE, CHANGELOG.md dist/$name/
+          Copy-Item samples dist/$name/samples -Recurse
+          Compress-Archive -Path dist/$name/* -DestinationPath dist/$name.zip -Force
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload ${{ inputs.tag }} dist/galileo-${{ inputs.tag }}-windows-x64.zip --clobber

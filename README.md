@@ -1,0 +1,84 @@
+# Galileo
+
+Globo virtuale desktop ad alte prestazioni scritto in Rust, con funzionalità ispirate a Google Earth:
+globo 3D con immagini satellitari e terreno, import/export **KML/KMZ**, luoghi, ricerca, misure e disegno.
+
+Piattaforma principale: **Windows** (DirectX 12 / Vulkan). Linux e macOS sono previsti: il codice è già multipiattaforma (wgpu + egui), ma build e test sono pianificati nella [roadmap](docs/ROADMAP.md).
+
+## Funzionalità (v0.1)
+
+- **Globo 3D**: LOD quadtree in base all'errore in pixel, culling su frustum e orizzonte, precisione relativa all'occhio in `f64` (niente jitter a livello strada), reversed-Z, MSAA 4x, atmosfera.
+- **Terreno 3D** da tile RGB (AWS Terrarium di default, MapTiler/Mapbox con chiave), con esagerazione regolabile.
+- **Sorgenti configurabili**: Esri World Imagery, OpenStreetMap, Esri Street/Topo, sovrapposizioni (confini e luoghi, strade), oppure URL XYZ/TMS/WMTS/quadkey personalizzati con chiave API.
+- **Cache su disco** dei tile con dimensione massima e pulizia LRU; caricamento multi-thread con priorità e cancellazione.
+- **KML/KMZ**: import (menu, drag & drop, riga di comando) ed export di qualsiasi luogo o cartella; round-trip senza perdite degli elementi non supportati (vedi [supporto KML](docs/KML_SUPPORT.md)).
+- **Luoghi**: "I miei luoghi" persistenti e luoghi temporanei, albero con visibilità, trascinamento, cartelle, menu contestuali, sposta su/giù.
+- **Disegno**: segnaposto, percorsi e poligoni; editor proprietà (nome, descrizione, coordinate, modalità altitudine, stile, vista) con modifica dei vertici sul globo.
+- **Righello**: linea, percorso, poligono con lunghezza, direzione, perimetro e area geodetici (WGS84).
+- **Ricerca**: luoghi e indirizzi (Nominatim/OSM) o coordinate (decimali, GMS).
+- **Altro**: griglia lat/lon adattiva, bussola, salva immagine, coordinate e quota sotto il cursore, unità metriche/imperiali, statistiche (F3).
+
+## Requisiti
+
+- Windows 10/11 x64 con GPU compatibile DirectX 12 o Vulkan.
+- Connessione internet per immagini, terreno e ricerca (i tile già visti restano in cache).
+
+## Build
+
+```powershell
+rustup update stable          # Rust 1.88+ (edition 2024)
+cargo run --release -p galileo
+cargo run --release -p galileo -- percorso\file.kmz   # apre un file all'avvio
+```
+
+Test e controlli (sempre in locale):
+
+```powershell
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+cargo test -p galileo-tiles -p galileo-services -- --ignored   # test di rete
+```
+
+## Navigazione
+
+| Azione | Comando |
+|---|---|
+| Spostare il globo | trascina con il tasto sinistro |
+| Zoom (verso il cursore) | rotella, oppure trascina con il tasto destro |
+| Ruotare / inclinare | trascina con il tasto centrale, oppure Shift + sinistro |
+| Zoom avanti / indietro | doppio clic sinistro / destro |
+| Spostare / ruotare da tastiera | frecce / Shift + frecce |
+| Nord in alto · vista dall'alto · globo intero | `N` · `U` · `R` |
+| Apri · salva I miei luoghi | `Ctrl+O` · `Ctrl+S` |
+| Segnaposto · percorso · poligono · righello | `Ctrl+Shift+P` · `T` · `G` · `R` |
+| Termina disegno · annulla ultimo punto · annulla | `Invio` / doppio clic · `Backspace` · `Esc` |
+| Salva immagine · statistiche | `Ctrl+Alt+S` · `F3` |
+
+## Dati e file
+
+| Cosa | Dove (Windows) |
+|---|---|
+| Impostazioni | `%APPDATA%\Galileo\config\settings.toml` |
+| I miei luoghi | `%APPDATA%\Galileo\data\myplaces.kml` |
+| Cache tile | `%LOCALAPPDATA%\Galileo\cache\tiles` |
+
+## Attribuzioni
+
+- Immagini: © Esri, Maxar, Earthstar Geographics e GIS User Community; © OpenStreetMap contributors.
+- Terreno: Mapzen / AWS Terrain Tiles (SRTM, GMTED, ETOPO1 e altri).
+- Ricerca: Nominatim © OpenStreetMap contributors (max 1 richiesta/s).
+
+Le tile di Google Earth non vengono usate: i loro termini non ne consentono l'uso in applicazioni di terze parti. L'uso dei servizi gratuiti è soggetto ai rispettivi termini; per un uso intenso conviene configurare un provider con chiave API.
+
+## Documentazione
+
+- [Architettura](docs/ARCHITECTURE.md)
+- [Supporto KML/KMZ](docs/KML_SUPPORT.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Handoff per la prossima sessione](docs/HANDOFF.md)
+- [Changelog](CHANGELOG.md)
+
+## Licenza
+
+Software proprietario, tutti i diritti riservati. Vedi [LICENSE](LICENSE).
