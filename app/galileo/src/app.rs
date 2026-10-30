@@ -280,7 +280,9 @@ impl GalileoApp {
                 self.settings.add_recent(path.to_path_buf());
                 self.settings.save(&self.paths);
                 let now = Self::now(ctx);
-                if let Some(v) = view {
+                let diagnostics_view = std::env::var_os("GALILEO_VIEW").is_some();
+                if diagnostics_view {
+                } else if let Some(v) = view {
                     let cam = self.camera_from_view(&v);
                     self.nav.fly_to(cam, now, self.settings.fly_speed);
                 } else if let Some(b) = bbox {
