@@ -50,6 +50,26 @@ fn icon() -> egui::IconData {
     }
 }
 
+/// eframe's default device, plus the optional features the globe renderer uses when available
+/// (float depth with stencil for draped polygons, unclipped depth for their volumes).
+fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
+    use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
+    use eframe::wgpu;
+    let mut setup = WgpuSetupCreateNew::without_display_handle();
+    let base = setup.device_descriptor.clone();
+    setup.device_descriptor = std::sync::Arc::new(move |adapter| {
+        let mut d = base(adapter);
+        d.required_features |= adapter.features()
+            & (wgpu::Features::DEPTH32FLOAT_STENCIL8 | wgpu::Features::DEPTH_CLIP_CONTROL);
+        d
+    });
+    let defaults = eframe::NativeOptions::default().wgpu_options;
+    WgpuConfiguration {
+        wgpu_setup: WgpuSetup::CreateNew(setup),
+        ..defaults
+    }
+}
+
 fn main() -> eframe::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -67,6 +87,7 @@ fn main() -> eframe::Result<()> {
             .with_drag_and_drop(true)
             .with_icon(icon()),
         renderer: eframe::Renderer::Wgpu,
+        wgpu_options: wgpu_options(),
         ..Default::default()
     };
     eframe::run_native(

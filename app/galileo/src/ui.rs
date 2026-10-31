@@ -954,6 +954,7 @@ impl GalileoApp {
                             ui.end_row();
                         } else {
                             style_changed |= color_row(ui, "Colore linea", &mut rs.line_color);
+                            style_changed |= opacity_row(ui, "Opacità linea", &mut rs.line_color);
                             ui.label("Spessore linea");
                             style_changed |= ui
                                 .add(egui::Slider::new(&mut rs.line_width, 0.0..=20.0))
@@ -961,6 +962,8 @@ impl GalileoApp {
                             ui.end_row();
                             if kind == "Polygon" || kind == "MultiGeometry" {
                                 style_changed |= color_row(ui, "Colore area", &mut rs.poly_color);
+                                style_changed |=
+                                    opacity_row(ui, "Opacità area", &mut rs.poly_color);
                                 ui.label("");
                                 ui.horizontal(|ui| {
                                     style_changed |= ui.checkbox(&mut rs.fill, "Riempi").changed();
@@ -1414,6 +1417,24 @@ fn color_row(ui: &mut egui::Ui, label: &str, c: &mut Color) -> bool {
     .changed();
     if changed {
         *c = kml_color(cc);
+    }
+    ui.end_row();
+    changed
+}
+
+/// Alpha of a KML color as a percentage slider.
+fn opacity_row(ui: &mut egui::Ui, label: &str, c: &mut Color) -> bool {
+    ui.label(label);
+    let mut pct = (c.a as f32 / 255.0 * 100.0).round();
+    let changed = ui
+        .add(
+            egui::Slider::new(&mut pct, 0.0..=100.0)
+                .suffix(" %")
+                .integer(),
+        )
+        .changed();
+    if changed {
+        c.a = (pct / 100.0 * 255.0).round() as u8;
     }
     ui.end_row();
     changed

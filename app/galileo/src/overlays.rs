@@ -211,13 +211,31 @@ pub fn add_geometry(
                     2.0
                 };
                 let (verts, idx) = triangulate_polygon(&outer, &holes, max_edge);
-                let mean_alt =
-                    poly.outer.iter().map(|c| c.alt).sum::<f64>() / poly.outer.len() as f64;
-                let pts: Vec<DVec3> = verts
-                    .iter()
-                    .map(|p| lla_to_ecef(p.lat, p.lon, altitude(mode, mean_alt, *p, height)))
-                    .collect();
-                b.add_triangles(&pts, &idx, rgba(style.poly_color));
+                if mode.is_clamped() {
+                    // Draped through the stencil buffer: the prism only has to enclose the
+                    // terrain, including finer levels of detail that load later.
+                    let (lo, hi) = verts.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+                        let h = height(*p);
+                        (lo.min(h), hi.max(h))
+                    });
+                    let edge_m = max_edge * 111_000.0;
+                    let margin = 3000.0 + edge_m * edge_m / (8.0 * 6_371_000.0) * 1.5;
+                    b.add_ground_volume(
+                        &verts,
+                        &idx,
+                        lo - margin,
+                        hi + margin,
+                        rgba(style.poly_color),
+                    );
+                } else {
+                    let mean_alt =
+                        poly.outer.iter().map(|c| c.alt).sum::<f64>() / poly.outer.len() as f64;
+                    let pts: Vec<DVec3> = verts
+                        .iter()
+                        .map(|p| lla_to_ecef(p.lat, p.lon, altitude(mode, mean_alt, *p, height)))
+                        .collect();
+                    b.add_triangles(&pts, &idx, rgba(style.poly_color));
+                }
                 if poly.extrude && !mode.is_clamped() {
                     add_walls(&poly.outer, mode, height, rgba(style.poly_color), b);
                     for r in &poly.inner {

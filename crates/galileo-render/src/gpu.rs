@@ -21,7 +21,19 @@ use crate::globe::GlobeFrame;
 use crate::mesh::{ColorVertex, GlobeVertex, LineVertex, OverlayMesh, tile_indices};
 
 pub const MSAA: u32 = 4;
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+/// Depth-stencil format: 32-bit float depth (needed by reversed-Z at planetary scale) when the
+/// device supports it with stencil, otherwise the always-available 24-bit variant.
+fn depth_format(device: &wgpu::Device) -> wgpu::TextureFormat {
+    if device
+        .features()
+        .contains(wgpu::Features::DEPTH32FLOAT_STENCIL8)
+    {
+        wgpu::TextureFormat::Depth32FloatStencil8
+    } else {
+        wgpu::TextureFormat::Depth24PlusStencil8
+    }
+}
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const CAP_NORTH: u64 = u64::MAX - 1;
 const CAP_SOUTH: u64 = u64::MAX - 2;
@@ -83,6 +95,7 @@ struct GpuOverlay {
     origin: DVec3,
     tris: Option<(wgpu::Buffer, u32)>,
     lines: Option<(wgpu::Buffer, u32)>,
+    volumes: Option<(wgpu::Buffer, Vec<[u32; 2]>)>,
 }
 
 struct GpuImageOverlay {
@@ -112,7 +125,10 @@ pub struct GlobeRenderer {
     blend_pipeline: wgpu::RenderPipeline,
     poly_pipeline: wgpu::RenderPipeline,
     line_pipeline: wgpu::RenderPipeline,
+    volume_stencil_pipeline: wgpu::RenderPipeline,
+    volume_color_pipeline: wgpu::RenderPipeline,
     sky_pipeline: wgpu::RenderPipeline,
+    depth_format: wgpu::TextureFormat,
     blit_pipeline: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
     blit_sampler: wgpu::Sampler,
@@ -179,6 +195,7 @@ struct PipelineSpec<'a> {
     format: wgpu::TextureFormat,
     samples: u32,
     depth: bool,
+    depth_format: wgpu::TextureFormat,
 }
 
 fn pipeline(device: &wgpu::Device, s: PipelineSpec) -> wgpu::RenderPipeline {
@@ -197,7 +214,7 @@ fn pipeline(device: &wgpu::Device, s: PipelineSpec) -> wgpu::RenderPipeline {
             ..Default::default()
         },
         depth_stencil: s.depth.then(|| wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
+            format: s.depth_format,
             depth_write_enabled: Some(s.depth_write),
             depth_compare: Some(if s.depth_test {
                 wgpu::CompareFunction::GreaterEqual
@@ -220,6 +237,109 @@ fn pipeline(device: &wgpu::Device, s: PipelineSpec) -> wgpu::RenderPipeline {
                 format: s.format,
                 blend: s.blend.then_some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Ground-clamped polygon volumes (z-fail stencil shadow volumes).
+///
+/// The stencil pass counts, per pixel, the volume faces behind the terrain (back +1, front -1):
+/// a non-zero count means the visible terrain lies inside the volume. The color pass then draws
+/// the back faces (always visible, even with the eye inside the volume) where the count is
+/// non-zero and clears it, so every pixel is blended exactly once.
+fn volume_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    buffers: &[Option<wgpu::VertexBufferLayout>],
+    format: wgpu::TextureFormat,
+    depth_format: wgpu::TextureFormat,
+    color: bool,
+) -> wgpu::RenderPipeline {
+    let face = |depth_fail_op| wgpu::StencilFaceState {
+        compare: if color {
+            wgpu::CompareFunction::NotEqual
+        } else {
+            wgpu::CompareFunction::Always
+        },
+        fail_op: wgpu::StencilOperation::Keep,
+        depth_fail_op,
+        pass_op: if color {
+            wgpu::StencilOperation::Zero
+        } else {
+            wgpu::StencilOperation::Keep
+        },
+    };
+    let (front, back) = if color {
+        (
+            face(wgpu::StencilOperation::Zero),
+            face(wgpu::StencilOperation::Zero),
+        )
+    } else {
+        (
+            face(wgpu::StencilOperation::DecrementWrap),
+            face(wgpu::StencilOperation::IncrementWrap),
+        )
+    };
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(if color {
+            "volume-color"
+        } else {
+            "volume-stencil"
+        }),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_poly"),
+            compilation_options: Default::default(),
+            buffers,
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode: color.then_some(wgpu::Face::Front),
+            // Prisms may reach behind the eye: never clip them against the depth range.
+            unclipped_depth: device
+                .features()
+                .contains(wgpu::Features::DEPTH_CLIP_CONTROL),
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: depth_format,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(if color {
+                wgpu::CompareFunction::Always
+            } else {
+                wgpu::CompareFunction::GreaterEqual
+            }),
+            stencil: wgpu::StencilState {
+                front,
+                back,
+                read_mask: 0xff,
+                write_mask: 0xff,
+            },
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: MSAA,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: color.then_some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: if color {
+                    wgpu::ColorWrites::ALL
+                } else {
+                    wgpu::ColorWrites::empty()
+                },
             })],
         }),
         multiview_mask: None,
@@ -289,6 +409,7 @@ impl GlobeRenderer {
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Unorm8x4],
         })];
+        let depth_format = depth_format(device);
         let spec = |label, module, vs, fs, layout, buffers, depth_write, blend| PipelineSpec {
             label,
             module,
@@ -302,6 +423,7 @@ impl GlobeRenderer {
             format: COLOR_FORMAT,
             samples: MSAA,
             depth: true,
+            depth_format,
         };
         let globe_pipeline = pipeline(
             device,
@@ -355,6 +477,24 @@ impl GlobeRenderer {
                 true,
             ),
         );
+        let volume_stencil_pipeline = volume_pipeline(
+            device,
+            &overlay_sh,
+            &plain_layout,
+            &color_vb,
+            COLOR_FORMAT,
+            depth_format,
+            false,
+        );
+        let volume_color_pipeline = volume_pipeline(
+            device,
+            &overlay_sh,
+            &plain_layout,
+            &color_vb,
+            COLOR_FORMAT,
+            depth_format,
+            true,
+        );
         let sky_pipeline = pipeline(
             device,
             PipelineSpec {
@@ -382,6 +522,7 @@ impl GlobeRenderer {
                 format: target_format,
                 samples: 1,
                 depth: false,
+                depth_format,
             },
         );
 
@@ -429,7 +570,10 @@ impl GlobeRenderer {
             blend_pipeline,
             poly_pipeline,
             line_pipeline,
+            volume_stencil_pipeline,
+            volume_color_pipeline,
             sky_pipeline,
+            depth_format,
             blit_pipeline,
             sampler,
             blit_sampler,
@@ -592,12 +736,19 @@ impl GlobeRenderer {
                 m.lines.len() as u32,
             )
         });
+        let volumes = (!m.volumes.is_empty()).then(|| {
+            (
+                buf("overlay-volumes", bytemuck::cast_slice(&m.volumes)),
+                m.volume_ranges.clone(),
+            )
+        });
         self.overlays.insert(
             id,
             GpuOverlay {
                 origin: m.origin,
                 tris,
                 lines,
+                volumes,
             },
         );
     }
@@ -685,7 +836,7 @@ impl GlobeRenderer {
         );
         let depth = tex(
             "scene-depth",
-            DEPTH_FORMAT,
+            self.depth_format,
             MSAA,
             wgpu::TextureUsages::RENDER_ATTACHMENT,
         );
@@ -788,6 +939,7 @@ impl GlobeRenderer {
             Image(&'a GpuImageOverlay),
             Tris(&'a wgpu::Buffer, u32),
             Lines(&'a wgpu::Buffer, u32),
+            Volume(&'a wgpu::Buffer, [u32; 2]),
         }
         let mut missing_tex = Vec::new();
         let mut missing_mesh = Vec::new();
@@ -860,6 +1012,18 @@ impl GlobeRenderer {
                 uniforms.push(mk(o.origin, [0.0, 0.0, 1.0], [1.0; 4], 5e-4));
             }
         }
+        // Ground-clamped polygons, one stencil/color pair per group so overlapping fills blend.
+        for id in &input.draw_overlays {
+            if let Some(o) = self.overlays.get(id)
+                && let Some((b, ranges)) = &o.volumes
+            {
+                let ui = uniforms.len() as u32;
+                uniforms.push(mk(o.origin, [0.0, 0.0, 1.0], [1.0; 4], 0.0));
+                for r in ranges {
+                    ops.push((Op::Volume(b, *r), ui));
+                }
+            }
+        }
         for id in &input.draw_overlays {
             if let Some(o) = self.overlays.get(id)
                 && let Some((b, n)) = &o.lines
@@ -917,7 +1081,10 @@ impl GlobeRenderer {
                     load: wgpu::LoadOp::Clear(0.0),
                     store: wgpu::StoreOp::Discard,
                 }),
-                stencil_ops: None,
+                stencil_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(0),
+                    store: wgpu::StoreOp::Discard,
+                }),
             }),
             ..Default::default()
         });
@@ -968,6 +1135,14 @@ impl GlobeRenderer {
                     pass.set_bind_group(0, &self.draw_bind_group, &[off(*ui)]);
                     pass.set_vertex_buffer(0, b.slice(..));
                     pass.draw(0..*n, 0..1);
+                }
+                Op::Volume(b, r) => {
+                    pass.set_bind_group(0, &self.draw_bind_group, &[off(*ui)]);
+                    pass.set_vertex_buffer(0, b.slice(..));
+                    set(&mut pass, 4, &self.volume_stencil_pipeline);
+                    pass.draw(r[0]..r[1], 0..1);
+                    set(&mut pass, 5, &self.volume_color_pipeline);
+                    pass.draw(r[0]..r[1], 0..1);
                 }
             }
         }

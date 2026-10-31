@@ -168,6 +168,10 @@ pub struct OverlayMesh {
     pub origin: DVec3,
     pub tris: Vec<ColorVertex>,
     pub lines: Vec<LineVertex>,
+    /// Closed volumes of ground-clamped polygons, colored where they contain the terrain.
+    pub volumes: Vec<ColorVertex>,
+    /// Vertex range `[start, end)` of each volume group in `volumes`.
+    pub volume_ranges: Vec<[u32; 2]>,
 }
 
 /// Accumulates overlay geometry given in ECEF and converts it to origin-relative `f32`.
@@ -188,7 +192,7 @@ impl OverlayBuilder {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.mesh.tris.is_empty() && self.mesh.lines.is_empty()
+        self.mesh.tris.is_empty() && self.mesh.lines.is_empty() && self.mesh.volumes.is_empty()
     }
 
     /// Polyline with a constant width in points.
@@ -213,6 +217,68 @@ impl OverlayBuilder {
             let pos = self.rel(pts[i as usize]);
             self.mesh.tris.push(ColorVertex { pos, color });
         }
+    }
+
+    /// Polygon draped on the terrain: a prism from `bottom` to `top` (heights in meters) over the
+    /// triangulation `pts`/`indices`. The renderer colors the terrain inside it via the stencil
+    /// buffer, so the fill follows any terrain level of detail without z-fighting.
+    pub fn add_ground_volume(
+        &mut self,
+        pts: &[LatLon],
+        indices: &[u32],
+        bottom: f64,
+        top: f64,
+        color: [u8; 4],
+    ) {
+        if indices.len() < 3 {
+            return;
+        }
+        let start = self.mesh.volumes.len() as u32;
+        let lo: Vec<DVec3> = pts
+            .iter()
+            .map(|p| lla_to_ecef(p.lat, p.lon, bottom))
+            .collect();
+        let hi: Vec<DVec3> = pts.iter().map(|p| lla_to_ecef(p.lat, p.lon, top)).collect();
+        // Outward-facing (counter-clockwise seen from outside) triangles.
+        let push = |b: &mut Self, t: [DVec3; 3], outward: DVec3| {
+            let n = (t[1] - t[0]).cross(t[2] - t[0]);
+            let t = if n.dot(outward) < 0.0 {
+                [t[0], t[2], t[1]]
+            } else {
+                t
+            };
+            for p in t {
+                let pos = b.rel(p);
+                b.mesh.volumes.push(ColorVertex { pos, color });
+            }
+        };
+        let mut edges: std::collections::HashMap<(u32, u32), (u32, u32)> =
+            std::collections::HashMap::new();
+        for t in indices.as_chunks::<3>().0 {
+            let [a, b, c] = *t;
+            let (ia, ib, ic) = (a as usize, b as usize, c as usize);
+            let up = hi[ia].normalize();
+            push(self, [hi[ia], hi[ib], hi[ic]], up);
+            push(self, [lo[ia], lo[ib], lo[ic]], -up);
+            for (p, q, r) in [(a, b, c), (b, c, a), (c, a, b)] {
+                let e = edges.entry((p.min(q), p.max(q))).or_insert((r, 0));
+                e.1 += 1;
+            }
+        }
+        // Walls on the boundary edges (used by a single triangle).
+        let mut walls: Vec<_> = edges
+            .into_iter()
+            .filter(|(_, (_, n))| *n == 1)
+            .map(|((p, q), (r, _))| (p as usize, q as usize, r as usize))
+            .collect();
+        walls.sort_unstable();
+        for (p, q, r) in walls {
+            let out = (hi[p] + hi[q]) * 0.5 - hi[r];
+            push(self, [lo[p], lo[q], hi[q]], out);
+            push(self, [lo[p], hi[q], hi[p]], out);
+        }
+        let end = self.mesh.volumes.len() as u32;
+        self.mesh.volume_ranges.push([start, end]);
     }
 
     pub fn finish(mut self) -> Option<OverlayMesh> {
@@ -347,5 +413,54 @@ mod tests {
         assert_eq!(i.len(), 8 * 3);
         let (_, fine) = triangulate_polygon(&sq(0.0, 10.0), &[], 1.0);
         assert!(fine.len() > 100 * 3);
+    }
+}
+
+#[cfg(test)]
+mod volume_tests {
+    use super::*;
+
+    #[test]
+    fn ground_volume_is_closed() {
+        let outer = [
+            LatLon::new(45.0, 7.0),
+            LatLon::new(45.0, 7.2),
+            LatLon::new(45.2, 7.2),
+            LatLon::new(45.2, 7.0),
+        ];
+        let concave = [
+            LatLon::new(45.0, 7.0),
+            LatLon::new(45.05, 7.31),
+            LatLon::new(45.4, 7.37),
+            LatLon::new(45.13, 7.17),
+            LatLon::new(45.31, 6.93),
+        ];
+        let hole = vec![
+            LatLon::new(45.05, 7.1),
+            LatLon::new(45.07, 7.2),
+            LatLon::new(45.1, 7.12),
+        ];
+        let mut b = OverlayBuilder::new();
+        let (pts, idx) = triangulate_polygon(&outer, &[], 0.05);
+        b.add_ground_volume(&pts, &idx, -1000.0, 5000.0, [255, 0, 0, 128]);
+        let (pts, idx) = triangulate_polygon(&concave, &[hole], 0.023);
+        b.add_ground_volume(&pts, &idx, -1000.0, 5000.0, [255, 0, 0, 128]);
+        let m = b.finish().unwrap();
+        assert_eq!(m.volume_ranges.len(), 2);
+        assert_eq!(m.volume_ranges[1][1] as usize, m.volumes.len());
+        // Closed and consistently oriented: every directed edge has its reverse.
+        let key = |v: &ColorVertex| v.pos.map(|c| (c * 16.0).round() as i64);
+        for r in &m.volume_ranges {
+            let mut directed = std::collections::HashMap::new();
+            let vs = &m.volumes[r[0] as usize..r[1] as usize];
+            for t in vs.as_chunks::<3>().0 {
+                for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                    *directed.entry((key(&t[a]), key(&t[b]))).or_insert(0i32) += 1;
+                }
+            }
+            for ((a, b), n) in &directed {
+                assert_eq!(directed.get(&(*b, *a)), Some(n), "open or flipped edge");
+            }
+        }
     }
 }
