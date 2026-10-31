@@ -15,18 +15,22 @@ Dipendenze: `core` ← `tiles` ← `render` ← `app`; `kml` e `services` sono i
 
 ## Flusso per frame
 
-1. **Input** (`app/nav.rs`): drag "grab" (rotazione rigida del globo che mantiene il punto afferrato sotto il cursore), zoom verso il cursore, tilt/heading, tastiera, fly-to (`OrbitCamera::interpolate`).
+1. **Input** (`app/nav.rs`): drag "grab" (rotazione rigida del globo che mantiene il punto afferrato sotto il cursore), zoom verso il cursore con easing esponenziale (`zoom_pending`, ancora fissa sotto il cursore), tilt/heading, tastiera, fly-to (`OrbitCamera::interpolate`). In esplorazione a terra (`app/walk.rs`) l'input va a `Walk`, che produce un `OrbitCamera` equivalente: target 1 m davanti all'occhio e tilt = 90° + pitch, così picking, culling e overlay non cambiano.
 2. **ViewState** (`core/camera.rs`): matrici in `f64`. La view contiene solo la rotazione (occhio nell'origine) e la proiezione è prospettica reversed-Z con far infinito.
 3. **Globe::update** (`render/globe.rs`):
    - consuma i risultati del loader (immagini → `Ready`, heightmap → `terrain_epoch++`);
    - promuove fino a `uploads_per_frame` immagini decodificate a upload GPU;
-   - **selezione LOD**: parte dai 4 tile z1 e raffina mentre la dimensione proiettata di un texel supera `lod_threshold` px. Il culling usa una sfera calcolata su 3×3 punti campione, alle quote min/max della heightmap più fine che copre il tile;
+   - **selezione LOD**: parte dai 4 tile z1 e raffina mentre la dimensione proiettata di un texel supera `lod_threshold` px. Una coda a priorità raffina prima il tile con l'errore maggiore: se si esaurisce `max_draws`, per esempio a terra guardando l'orizzonte, restano nitidi i tile vicini. Il culling usa una sfera calcolata su 3×3 punti campione, alle quote min/max della heightmap più fine che copre il tile;
    - per ogni tile scelto costruisce o riusa la mesh 33×33 con skirt (terreno campionato da un tile antenato di 3 livelli), richiede l'immagine propria e usa l'antenato residente più fine con un sotto-rettangolo UV come fallback;
    - evizione LRU di texture, mesh e heightmap;
    - `TileLoader::end_frame()` scarta le richieste in coda non rinnovate nel frame.
 4. **Overlay KML** (`app/overlays.rs`): ricostruiti quando un layer è "dirty" o, con throttling di 1 s, quando arriva nuovo terreno. Le geometrie sono raggruppate in chunk per tile z5, ciascuno con la propria origine.
 5. **SceneCallback** (`render/gpu.rs`): in `prepare` applica upload ed evizioni, scrive un uniform dinamico per ogni draw e renderizza offscreen (MSAA + depth) nell'ordine cielo → tile → sovrapposizioni → calotte → ground overlay → poligoni → poligoni al suolo (stencil) → linee. Le tile appena caricate vengono disegnate sopra l'antenato con alpha crescente (fade-in di 350 ms). In `paint` copia il risultato nel pass di egui.
-6. **2D**: icone, etichette (con declutter), maniglie dei vertici e bussola con il painter di egui.
+6. **2D**: icone (ancorate con l'hotSpot di `app/icons.rs`), etichette (con declutter), maniglie di modifica, bussola, omino e marcatore del profilo, disegnati con il painter di egui.
+
+## Profilo altimetrico
+
+`app/profile.rs` ricampiona il percorso in 800 punti equidistanti (geodetici) e su un thread scarica le tile DEM della sorgente di terreno (AWS Terrarium se il terreno è disattivato). Lo zoom è scelto in base alla spaziatura, più un livello, e abbassato finché le tile non sono più di 96. I dati non dipendono dalla vista né dall'esagerazione. Il dislivello usa un'isteresi di 1 m e le pendenze una media mobile. Il grafico è disegnato con il painter di egui.
 
 ## Precisione
 

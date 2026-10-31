@@ -25,7 +25,11 @@ Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa
 - Le calotte polari (>85.05°) sono colori piatti.
 - Linux e macOS non sono mai stati compilati.
 
-## Sessione 2026-10-31 (non rilasciata, su `main`)
+## Sessione 2026-10-31 (non rilasciata, su `main`, ultimo commit funzionale `dfd0c6a`)
+
+In sintesi, dopo v0.1.0 sono stati aggiunti: segnaposto trascinabili, selettore di icone, poligoni al suolo con stencil volume e opacità, zoom fluido con fade-in delle tile, profilo altimetrico, cerchio nel righello, esplorazione a terra con l'omino e LOD a priorità. Tutto è nel CHANGELOG alla voce `[Unreleased]`: alla prossima release diventerà la v0.2.0 (oppure v0.1.1, a scelta dell'utente).
+
+Dettaglio delle richieste dell'utente:
 Richieste dell'utente dopo la prova dei segnaposto:
 1. Spostare i segnaposto con il mouse dopo aver abilitato la modifica, come per percorsi e poligoni. Fatto: checkbox in Proprietà, voce "✏ Modifica sul globo" nel menu dell'albero e nel balloon. Si trascina l'intera icona (`edit_handles`/`handle_at` in `app.rs`).
 2. Cambiare l'icona dei segnaposto. Fatto: `app/galileo/src/icons.rs` contiene la palette delle icone standard Google `mapfiles/kml` (scaricate via HTTP, in cache), le icone da file e da URL, l'hotSpot e `pack_local_icons` per l'export KMZ.
@@ -48,17 +52,22 @@ Seconda tornata di richieste (stessa sessione):
 - UI in italiano, codice e commenti in inglese, Conventional Commits.
 
 ## Prossimi passi consigliati (in ordine)
-1. Prova manuale guidata con l'utente: disegno di percorso e poligono, modifica dei vertici, salvataggio in KMZ e riapertura, drag & drop nell'albero, screenshot.
-2. Icona nell'eseguibile (`winresource` + `assets/galileo.ico`) e associazione dei file .kml/.kmz.
-3. Slider temporale (TimeSpan/TimeStamp) e NetworkLink con refresh (v0.2, vedi ROADMAP).
-4. Generazione delle mesh terreno su thread worker e ricostruzione incrementale degli overlay.
-5. Build Linux e macOS (`gh workflow run ci.yml -f all_platforms=true`, solo su richiesta).
+1. Raccogliere il riscontro dell'utente sulle funzioni nuove, non provate a mano: omino (trascinamento, discesa, WASD, uscita), trascinamento dei segnaposto, selettore di icone, cerchio, profilo (hover e selezione), fluidità dello zoom. Poi la release (`scripts/release.ps1`), quando l'utente la chiede.
+2. Proposte in sospeso per l'utente: foto a livello strada con Mapillary (serve un token gratuito), percorso e poligono 3D nel righello, tour, slider temporale, import GPX/CSV.
+3. Prova manuale guidata: disegno, salvataggio KMZ e riapertura, drag & drop nell'albero, screenshot da menu.
+4. Icona nell'eseguibile (`winresource` + `assets/galileo.ico`) e associazione dei file .kml/.kmz.
+5. Slider temporale (TimeSpan/TimeStamp) e NetworkLink con refresh (vedi ROADMAP).
+6. Generazione delle mesh terreno su thread worker e ricostruzione incrementale degli overlay.
+7. Build Linux e macOS (`gh workflow run ci.yml -f all_platforms=true`, solo su richiesta).
 
 ## Comandi utili
 ```powershell
 cargo run --release -p galileo                       # avvio
 cargo run -p galileo -- samples\sample.kml            # con un file
 $env:GALILEO_VIEW="45.97,7.66,9000,70,200"; $env:GALILEO_AUTOSHOT="shot.png;20"; cargo run -p galileo
+$env:GALILEO_WALK="45.9935,7.715,240,8"; $env:GALILEO_AUTOSHOT="walk.png;25"; cargo run -p galileo   # a terra
+$env:GALILEO_PROFILE="1"; cargo run -p galileo -- percorso.kml   # profilo della prima linea
+cargo test -p galileo -- --ignored        # profilo reale sul Cervino (rete)
 cargo test --workspace; cargo clippy --workspace --all-targets -- -D warnings
 cargo test -p galileo-tiles -p galileo-services -- --ignored   # rete
 ```
@@ -69,3 +78,8 @@ cargo test -p galileo-tiles -p galileo-services -- --ignored   # rete
 - Pipeline GPU e shader: `crates/galileo-render/src/gpu.rs`, `crates/galileo-render/src/shaders/`
 - KML → geometria: `app/galileo/src/overlays.rs`
 - Stato dell'app e viewport: `app/galileo/src/app.rs`; UI: `app/galileo/src/ui.rs`; navigazione: `app/galileo/src/nav.rs`
+- Esplorazione a terra (omino): `app/galileo/src/walk.rs`
+- Profilo altimetrico: `app/galileo/src/profile.rs`
+- Icone dei segnaposto (palette, hotSpot, impacchettamento KMZ): `app/galileo/src/icons.rs`
+- Righello e strumenti di disegno (cerchio compreso): `app/galileo/src/tools.rs`
+- Volumi stencil dei poligoni al suolo: `OverlayBuilder::add_ground_volume` in `crates/galileo-render/src/mesh.rs`, pipeline in `gpu.rs` (`volume_pipeline`)

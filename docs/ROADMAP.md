@@ -10,10 +10,12 @@
 - Copia e incolla di luoghi (anche come testo KML negli appunti).
 
 ## v0.3 — Strumenti
-- Profilo altimetrico di percorsi e tracce.
+- ~~Profilo altimetrico di percorsi e tracce.~~ Fatto (post v0.1.0).
 - Import GPX, GeoJSON e CSV; export GeoJSON.
 - Tour (gx:Tour): registrazione e riproduzione.
-- Misura dell'area su terreno 3D e righello circolare.
+- Misura dell'area su terreno 3D (~~righello circolare~~ fatto post v0.1.0).
+- Percorso e poligono 3D nel righello.
+- Foto a livello strada (Mapillary, con token) dall'omino.
 - Stampa / export ad alta risoluzione.
 
 ## v0.4 — Contenuti 3D
