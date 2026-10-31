@@ -11,7 +11,7 @@ use galileo_tiles::{LayerKind, TerrainEncoding};
 use crate::app::{GalileoApp, PropsDialog, kind_icon};
 use crate::icons;
 use crate::places::{FeatureRef, MY_PLACES, new_folder};
-use crate::tools::{RulerMode, Tool, measure};
+use crate::tools::{RulerMode, Tool, measure, measure_circle};
 
 enum TreeAction {
     Select(FeatureRef),
@@ -19,6 +19,7 @@ enum TreeAction {
     SetVisible(FeatureRef, bool),
     Props(FeatureRef),
     EditOnGlobe(FeatureRef),
+    Profile(FeatureRef),
     Delete(FeatureRef),
     SaveAs(FeatureRef),
     AddFolder(FeatureRef),
@@ -467,6 +468,7 @@ impl GalileoApp {
                 }
                 TreeAction::Props(r) => self.open_props(r),
                 TreeAction::EditOnGlobe(r) => self.edit_on_globe(r),
+                TreeAction::Profile(r) => self.profile_of_feature(&r),
                 TreeAction::Delete(r) => self.confirm_delete = Some(r),
                 TreeAction::SaveAs(r) => self.save_feature_as(ctx, &r),
                 TreeAction::AddFolder(r) => {
@@ -617,6 +619,7 @@ impl GalileoApp {
         }
         let mut open = true;
         let mut finish = false;
+        let mut profile: Option<Vec<galileo_kml::Coord>> = None;
         let cursor = self.cursor.map(|c| c.0);
         egui::Window::new(self.tool.title())
             .open(&mut open)
@@ -630,6 +633,7 @@ impl GalileoApp {
                             (RulerMode::Line, "Linea"),
                             (RulerMode::Path, "Percorso"),
                             (RulerMode::Polygon, "Poligono"),
+                            (RulerMode::Circle, "Cerchio"),
                         ] {
                             if ui.selectable_label(*mode == m, label).clicked() {
                                 *mode = m;
@@ -645,10 +649,13 @@ impl GalileoApp {
                         ui.label("Fai clic sul globo per posizionare il segnaposto.");
                     }
                     _ => {
-                        ui.label(if pts.is_empty() {
-                            "Fai clic sul globo per aggiungere punti."
-                        } else {
-                            "Clic: aggiungi · Backspace: annulla · Invio/doppio clic: termina"
+                        let circle = self.tool.is_circle();
+                        ui.label(match (circle, pts.len()) {
+                            (true, 0) => "Fai clic sul centro del cerchio.",
+                            (true, 1) => "Fai clic per fissare il raggio.",
+                            (true, _) => "Fai clic per un nuovo cerchio.",
+                            (false, 0) => "Fai clic sul globo per aggiungere punti.",
+                            _ => "Clic: aggiungi · Backspace: annulla · Invio/doppio clic: termina",
                         });
                         let live = if matches!(
                             self.tool,
@@ -662,13 +669,21 @@ impl GalileoApp {
                         } else {
                             cursor
                         };
-                        egui::Grid::new("measure").show(ui, |ui| {
-                            for (k, v) in measure(
+                        let rows = if circle {
+                            match (pts.first(), pts.get(1).copied().or(cursor)) {
+                                (Some(&c), Some(e)) => measure_circle(c, e, self.settings.units),
+                                _ => Vec::new(),
+                            }
+                        } else {
+                            measure(
                                 &pts,
                                 live.filter(|_| !pts.is_empty()),
                                 closed,
                                 self.settings.units,
-                            ) {
+                            )
+                        };
+                        egui::Grid::new("measure").show(ui, |ui| {
+                            for (k, v) in rows {
                                 ui.label(k);
                                 ui.label(RichText::new(v).strong().monospace());
                                 ui.end_row();
@@ -688,16 +703,34 @@ impl GalileoApp {
                             }
                         }
                         Tool::Ruler { mode, points }
+                            if matches!(mode, RulerMode::Line | RulerMode::Path)
+                                && points.len() >= 2
+                                && ui.button("📈 Profilo").clicked() =>
+                        {
+                            let coords = points
+                                .iter()
+                                .map(|p| galileo_kml::Coord::new(p.lon, p.lat, 0.0))
+                                .collect();
+                            profile = Some(coords);
+                        }
+                        _ => {}
+                    }
+                    match &self.tool {
+                        Tool::Ruler { mode, points }
                             if *mode != RulerMode::Line
                                 && points.len() >= 2
                                 && ui.button("Salva come luogo").clicked() =>
                         {
                             let m = *mode;
                             let p = points.clone();
-                            self.tool = if m == RulerMode::Polygon {
-                                Tool::Polygon(p)
-                            } else {
-                                Tool::Path(p)
+                            self.tool = match m {
+                                RulerMode::Polygon => Tool::Polygon(p),
+                                RulerMode::Circle => {
+                                    let mut ring = self.tool.outline(None);
+                                    ring.pop();
+                                    Tool::Polygon(ring)
+                                }
+                                _ => Tool::Path(p),
                             };
                             finish = true;
                         }
@@ -711,6 +744,13 @@ impl GalileoApp {
                     }
                 });
             });
+        if let Some(coords) = profile {
+            self.show_profile(
+                "Righello".into(),
+                coords,
+                galileo_kml::AltitudeMode::ClampToGround,
+            );
+        }
         if finish {
             self.finish_tool(ctx);
         }
@@ -772,6 +812,7 @@ impl GalileoApp {
         };
         let icons_dir = self.paths.icons_dir();
         let mut new_icon: Option<Option<String>> = None;
+        let mut want_profile = false;
         let mut icon_error: Option<String> = None;
         let fmt = self.settings.coord_format;
         let snapshot = self.current_lookat();
@@ -844,10 +885,15 @@ impl GalileoApp {
                                 changed |=
                                     ui.checkbox(&mut l.extrude, "Estendi al suolo").changed();
                             });
-                            ui.checkbox(
-                                &mut edit_vertices,
-                                "✏ Modifica vertici sul globo (trascina i quadratini)",
-                            );
+                            ui.horizontal(|ui| {
+                                ui.checkbox(
+                                    &mut edit_vertices,
+                                    "✏ Modifica vertici sul globo (trascina i quadratini)",
+                                );
+                                if ui.button("📈 Profilo altimetrico").clicked() {
+                                    want_profile = true;
+                                }
+                            });
                         }
                         Some(Geometry::Polygon(pg)) => {
                             ui.horizontal(|ui| {
@@ -1022,6 +1068,9 @@ impl GalileoApp {
         if let Some(e) = icon_error {
             self.notify(ctx, e, true);
         }
+        if want_profile {
+            self.profile_of_feature(&target);
+        }
         if style_changed {
             let old_icon = f.common().styles.iter().find_map(|s| match s {
                 StyleSelector::Style(st) => st.icon.clone(),
@@ -1160,6 +1209,9 @@ impl GalileoApp {
                 if editable_on_globe(&f) && ui.button("✏ Modifica").clicked() {
                     action = Some(3);
                 }
+                if has_line(&f) && ui.button("📈 Profilo").clicked() {
+                    action = Some(4);
+                }
                 if ui.button("Salva come…").clicked() {
                     action = Some(2);
                 }
@@ -1170,6 +1222,7 @@ impl GalileoApp {
             Some(1) => self.open_props(r.clone()),
             Some(2) => self.save_feature_as(ctx, &r),
             Some(3) => self.edit_on_globe(r.clone()),
+            Some(4) => self.profile_of_feature(&r),
             _ => {}
         }
         if !open {
@@ -1522,6 +1575,10 @@ fn tree_node(
                 actions.push(TreeAction::EditOnGlobe(fref.clone()));
                 ui.close();
             }
+            if has_line(f) && ui.button("📈 Profilo altimetrico").clicked() {
+                actions.push(TreeAction::Profile(fref.clone()));
+                ui.close();
+            }
             if matches!(f, Feature::Container(_)) && ui.button("📁 Aggiungi cartella").clicked() {
                 actions.push(TreeAction::AddFolder(fref.clone()));
                 ui.close();
@@ -1684,3 +1741,15 @@ fn editable_on_globe(f: &Feature) -> bool {
 
 /// Icon group of the picker: title and `(href, texture if loaded)`.
 type PaletteGroup = (&'static str, Vec<(String, Option<egui::TextureId>)>);
+
+/// Placemarks with a line that has an elevation profile.
+fn has_line(f: &Feature) -> bool {
+    fn line(g: &Geometry) -> bool {
+        match g {
+            Geometry::LineString(_) | Geometry::Track { .. } => true,
+            Geometry::MultiGeometry(gs) => gs.iter().any(line),
+            _ => false,
+        }
+    }
+    matches!(f, Feature::Placemark(p) if p.geometry.as_ref().is_some_and(line))
+}

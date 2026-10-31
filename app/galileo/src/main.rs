@@ -7,6 +7,7 @@ mod icons;
 mod nav;
 mod overlays;
 mod places;
+mod profile;
 mod resources;
 mod settings;
 mod tools;

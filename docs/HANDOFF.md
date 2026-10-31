@@ -32,6 +32,14 @@ Richieste dell'utente dopo la prova dei segnaposto:
 
 Verificato: test, clippy e un autoshot con 10 icone della palette (ancoraggio corretto). **Da provare a mano con l'utente**: il trascinamento e il selettore nella finestra Proprietà.
 
+Seconda tornata di richieste (stessa sessione):
+3. Poligoni "bucherellati" in montagna e trasparenza: risolto con gli stencil shadow volume (vedi ARCHITECTURE) e con i cursori di opacità. Verificato con autoshot sul Cervino: area con foro e due aree sovrapposte semitrasparenti.
+4. Profilo altimetrico dei percorsi (`app/galileo/src/profile.rs`). Verificato con un test di rete (`matterhorn_profile`, ignorato di default) e con un autoshot (`GALILEO_PROFILE=1`). Nota: con AWS Terrain il picco del Cervino risulta circa 4280 m invece di 4478 m, per i limiti del DEM.
+5. Cerchio nel righello. Compila ma **non è stato provato a mano**.
+6. Zoom a scatti: zoom con easing (`nav.rs`, `zoom_pending`) e fade-in delle tile (`globe.rs`, `FADE_SECS`). **Da far giudicare all'utente.**
+
+"Ed altro" (richiesta generica dell'utente su ciò che manca rispetto a Google Earth), da proporre nella prossima sessione: percorso e poligono 3D nel righello, tour, slider temporale, import GPX/CSV, edifici 3D.
+
 ## Regole concordate con l'utente
 - **GitHub Actions solo manuali** (`workflow_dispatch`): i test si fanno in locale. La CI parte solo quando l'utente dice "facciamo test con rilascio" (`gh workflow run ci.yml`).
 - Release locali: `pwsh scripts/release.ps1 -Version X.Y.Z` (test, build, zip, tag, `gh release create`).

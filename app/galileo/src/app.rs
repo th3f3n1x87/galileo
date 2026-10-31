@@ -26,6 +26,7 @@ use crate::icons;
 use crate::nav::{Navigator, pick_ground};
 use crate::overlays::{self, LayerGeometry, PickShape, PointMark};
 use crate::places::{FeatureRef, MY_PLACES, Places};
+use crate::profile::{Profile, ProfileView};
 use crate::resources::{ResourceLoader, resolve_href};
 use crate::settings::{Paths, Settings};
 use crate::tools::Tool;
@@ -81,6 +82,9 @@ pub struct GalileoApp {
     pub search_text: String,
     pub search_results: Vec<Place>,
     pub search_rx: Option<Receiver<Result<Vec<Place>, String>>>,
+    /// Elevation profile shown in the bottom panel.
+    pub profile: Option<ProfileView>,
+    pub profile_rx: Option<Receiver<Result<Profile, String>>>,
     pub tool: Tool,
     tool_preview_key: Option<(usize, Option<(i64, i64)>)>,
     pub props: Option<PropsDialog>,
@@ -188,6 +192,8 @@ impl GalileoApp {
             search_text: String::new(),
             search_results: Vec::new(),
             search_rx: None,
+            profile: None,
+            profile_rx: None,
             tool: Tool::None,
             tool_preview_key: None,
             props: None,
@@ -296,6 +302,29 @@ impl GalileoApp {
                 } else if let Some(b) = bbox {
                     let cam = self.nav.camera_for_bbox(b, 800.0);
                     self.nav.fly_to(cam, now, self.settings.fly_speed);
+                }
+                // Diagnostics: GALILEO_PROFILE=1 opens the profile of the file's first line.
+                if std::env::var_os("GALILEO_PROFILE").is_some() {
+                    let mut first = None;
+                    if let Some(l) = self.places.layer(id) {
+                        l.file.kml.root.walk(&mut |p, f| {
+                            if first.is_none()
+                                && let Feature::Placemark(pm) = f
+                                && matches!(
+                                    pm.geometry,
+                                    Some(Geometry::LineString(_) | Geometry::Track { .. })
+                                )
+                            {
+                                first = Some(FeatureRef {
+                                    layer: id,
+                                    path: p.to_vec(),
+                                });
+                            }
+                        });
+                    }
+                    if let Some(r) = first {
+                        self.profile_of_feature(&r);
+                    }
                 }
                 self.notify(
                     ctx,
@@ -707,30 +736,41 @@ impl GalileoApp {
             return;
         }
         self.tool_preview_key = Some(key);
-        let mut pts: Vec<LatLon> = self.tool.points().to_vec();
-        if let Some((c, _)) = self.cursor {
-            pts.push(c);
-        }
-        if self.tool.closed() && pts.len() >= 3 {
-            pts.push(pts[0]);
-        }
-        let coords: Vec<Coord> = pts.iter().map(|p| Coord::new(p.lon, p.lat, 0.0)).collect();
+        let cursor = self.cursor.map(|(c, _)| c);
+        let pts = self.tool.outline(cursor);
         let h = |p: LatLon| self.globe.height_at(p);
-        let line = overlays::line_points(&coords, AltitudeMode::ClampToGround, &h);
+        let line_of = |pts: &[LatLon]| {
+            let coords: Vec<Coord> = pts.iter().map(|p| Coord::new(p.lon, p.lat, 0.0)).collect();
+            overlays::line_points(&coords, AltitudeMode::ClampToGround, &h)
+        };
         let mut b = OverlayBuilder::new();
         let color = if matches!(self.tool, Tool::Ruler { .. }) {
             [255, 200, 0, 255]
         } else {
             [0, 200, 255, 255]
         };
-        b.add_line(&line, color, 2.5);
-        if self.tool.closed() && pts.len() >= 4 {
+        b.add_line(&line_of(&pts), color, 2.5);
+        let filled = self.tool.closed() || self.tool.is_circle();
+        if self.tool.is_circle()
+            && let (Some(&c), Some(e)) = (
+                self.tool.points().first(),
+                self.tool.points().get(1).copied().or(cursor),
+            )
+        {
+            b.add_line(&line_of(&[c, e]), color, 1.5);
+        }
+        if filled && pts.len() >= 4 {
             let (verts, idx) = galileo_render::triangulate_polygon(&pts, &[], 0.5);
-            let w: Vec<DVec3> = verts
-                .iter()
-                .map(|p| lla_to_ecef(p.lat, p.lon, h(*p)))
-                .collect();
-            b.add_triangles(&w, &idx, [color[0], color[1], color[2], 60]);
+            let (lo, hi) = verts.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+                (lo.min(h(*p)), hi.max(h(*p)))
+            });
+            b.add_ground_volume(
+                &verts,
+                &idx,
+                lo - 3000.0,
+                hi + 3000.0,
+                [color[0], color[1], color[2], 60],
+            );
         }
         self.overlay_updates
             .push((TOOL_PREVIEW_ID, b.finish().map(Arc::new)));
@@ -936,6 +976,7 @@ impl GalileoApp {
         self.paint_points(&ctx, &painter, rect, &view, ppp);
         self.paint_tool(&painter, rect, &view, ppp);
         self.paint_vertex_handles(&painter, rect, &view, ppp);
+        self.paint_profile_marker(&painter, rect, &view, ppp);
         self.compass(ui, rect);
         if self.settings.show_debug {
             self.debug_overlay(&painter, rect);
@@ -1490,6 +1531,52 @@ impl GalileoApp {
         true
     }
 
+    fn profile_panel(&mut self, ui: &mut egui::Ui) {
+        if self.profile.is_none() && self.profile_rx.is_none() {
+            return;
+        }
+        let units = self.settings.units;
+        let mut close = false;
+        egui::Panel::bottom("profile")
+            .resizable(true)
+            .default_size(230.0)
+            .size_range(190.0..=600.0)
+            .show(ui, |ui| match &mut self.profile {
+                Some(v) if self.profile_rx.is_none() => close = crate::profile::show(ui, v, units),
+                _ => {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new());
+                        ui.label("Calcolo del profilo altimetrico…");
+                    });
+                }
+            });
+        if close {
+            self.profile = None;
+        }
+    }
+
+    /// Marker on the globe at the point under the mouse in the profile chart.
+    fn paint_profile_marker(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        view: &ViewState,
+        ppp: f32,
+    ) {
+        let Some(p) = self.profile.as_ref().and_then(|v| v.hover_point()) else {
+            return;
+        };
+        let w = lla_to_ecef(p.lat, p.lon, self.globe.height_at(p));
+        if let Some(s) = Self::to_screen(view, rect, ppp, w) {
+            painter.circle(
+                s,
+                6.0,
+                Color32::from_rgb(255, 200, 0),
+                Stroke::new(2.0, Color32::BLACK),
+            );
+        }
+    }
+
     fn compass(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let c = Pos2::new(rect.max.x - 46.0, rect.min.y + 46.0);
         let r = 26.0;
@@ -1713,7 +1800,63 @@ impl GalileoApp {
         }
     }
 
+    /// Compute the elevation profile of a path in the background and show it when ready.
+    pub fn show_profile(&mut self, name: String, coords: Vec<Coord>, mode: AltitudeMode) {
+        let src = self
+            .globe
+            .config
+            .terrain
+            .clone()
+            .filter(|s| s.usable())
+            .or_else(|| {
+                galileo_tiles::builtin_sources()
+                    .into_iter()
+                    .find(|s| s.id == "aws-terrarium")
+                    .map(Arc::new)
+            });
+        let Some(src) = src else { return };
+        let http = self.globe.loader().http().clone();
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::profile::compute(&http, &src, name, &coords, mode));
+        });
+        self.profile_rx = Some(rx);
+    }
+
+    /// Profile of the first line of a placemark (LineString, LinearRing, gx:Track).
+    pub fn profile_of_feature(&mut self, r: &FeatureRef) {
+        fn first_line(g: &Geometry) -> Option<(Vec<Coord>, AltitudeMode)> {
+            match g {
+                Geometry::LineString(l) | Geometry::LinearRing(l) => {
+                    Some((l.coords.clone(), l.altitude_mode))
+                }
+                Geometry::Track {
+                    coords,
+                    altitude_mode,
+                    ..
+                } => Some((coords.clone(), *altitude_mode)),
+                Geometry::MultiGeometry(gs) => gs.iter().find_map(first_line),
+                _ => None,
+            }
+        }
+        if let Some(Feature::Placemark(p)) = self.places.get(r)
+            && let Some((coords, mode)) = p.geometry.as_ref().and_then(first_line)
+        {
+            let name = p.common.name.clone();
+            self.show_profile(name, coords, mode);
+        }
+    }
+
     fn poll_background(&mut self, ctx: &egui::Context) {
+        if let Some(rx) = &self.profile_rx
+            && let Ok(res) = rx.try_recv()
+        {
+            self.profile_rx = None;
+            match res {
+                Ok(p) => self.profile = Some(ProfileView::new(p)),
+                Err(e) => self.notify(ctx, format!("Profilo non disponibile: {e}"), true),
+            }
+        }
         if let Some(rx) = &self.search_rx
             && let Ok(res) = rx.try_recv()
         {
@@ -1930,6 +2073,7 @@ impl eframe::App for GalileoApp {
         self.shortcuts(&ctx);
         self.top_bar(ui);
         self.status_bar(ui);
+        self.profile_panel(ui);
         self.side_panel(ui);
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui));
         self.windows(&ctx);

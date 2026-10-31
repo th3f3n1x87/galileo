@@ -16,7 +16,8 @@ Piattaforma principale: **Windows** (DirectX 12 / Vulkan). Linux e macOS sono pr
 - **KML/KMZ**: import (menu, drag & drop, riga di comando) ed export di qualsiasi luogo o cartella; round-trip senza perdite degli elementi non supportati (vedi [supporto KML](docs/KML_SUPPORT.md)).
 - **Luoghi**: "I miei luoghi" persistenti e luoghi temporanei, albero con visibilità, trascinamento, cartelle, menu contestuali, sposta su/giù.
 - **Disegno**: segnaposto, percorsi e poligoni; editor proprietà (nome, descrizione, coordinate, modalità altitudine, stile, vista). Segnaposto spostabili e vertici modificabili trascinandoli sul globo ("✏ Modifica sul globo"); icone scelte da una palette standard, da file o da URL.
-- **Righello**: linea, percorso, poligono con lunghezza, direzione, perimetro e area geodetici (WGS84).
+- **Righello**: linea, percorso, poligono e cerchio con lunghezza, direzione, raggio, perimetro e area geodetici (WGS84).
+- **Profilo altimetrico** di percorsi e tracce: grafico interattivo con quote, dislivelli e pendenze, punto corrispondente sul globo e selezione di un tratto.
 - **Ricerca**: luoghi e indirizzi (Nominatim/OSM) o coordinate (decimali, GMS).
 - **Altro**: griglia lat/lon adattiva, bussola, salva immagine, coordinate e quota sotto il cursore, unità metriche/imperiali, statistiche (F3).
 
@@ -47,7 +48,7 @@ cargo test -p galileo-tiles -p galileo-services -- --ignored   # test di rete
 | Azione | Comando |
 |---|---|
 | Spostare il globo | trascina con il tasto sinistro |
-| Zoom (verso il cursore) | rotella, oppure trascina con il tasto destro |
+| Zoom (verso il cursore, fluido) | rotella, oppure trascina con il tasto destro |
 | Ruotare / inclinare | trascina con il tasto centrale, oppure Shift + sinistro |
 | Zoom avanti / indietro | doppio clic sinistro / destro |
 | Spostare / ruotare da tastiera | frecce / Shift + frecce |

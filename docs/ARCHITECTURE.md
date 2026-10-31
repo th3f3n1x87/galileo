@@ -25,12 +25,21 @@ Dipendenze: `core` ← `tiles` ← `render` ← `app`; `kml` e `services` sono i
    - evizione LRU di texture, mesh e heightmap;
    - `TileLoader::end_frame()` scarta le richieste in coda non rinnovate nel frame.
 4. **Overlay KML** (`app/overlays.rs`): ricostruiti quando un layer è "dirty" o, con throttling di 1 s, quando arriva nuovo terreno. Le geometrie sono raggruppate in chunk per tile z5, ciascuno con la propria origine.
-5. **SceneCallback** (`render/gpu.rs`): in `prepare` applica upload ed evizioni, scrive un uniform dinamico per ogni draw e renderizza offscreen (MSAA + depth) nell'ordine cielo → tile → sovrapposizioni → calotte → ground overlay → poligoni → linee. In `paint` copia il risultato nel pass di egui.
+5. **SceneCallback** (`render/gpu.rs`): in `prepare` applica upload ed evizioni, scrive un uniform dinamico per ogni draw e renderizza offscreen (MSAA + depth) nell'ordine cielo → tile → sovrapposizioni → calotte → ground overlay → poligoni → poligoni al suolo (stencil) → linee. Le tile appena caricate vengono disegnate sopra l'antenato con alpha crescente (fade-in di 350 ms). In `paint` copia il risultato nel pass di egui.
 6. **2D**: icone, etichette (con declutter), maniglie dei vertici e bussola con il painter di egui.
 
 ## Precisione
 
-Le posizioni dei vertici sono `f32` relative a un'origine (centro del tile o del chunk). L'MVP per draw è `proj * view_rot * translate(origin - eye)`, calcolato in `f64` e poi convertito in `f32`, quindi gli errori restano sotto il millimetro vicino alla camera. I poligoni sono spinti verso la camera con un bias moltiplicativo su `z` (reversed-Z) per evitare z-fighting con il terreno.
+Le posizioni dei vertici sono `f32` relative a un'origine (centro del tile o del chunk). L'MVP per draw è `proj * view_rot * translate(origin - eye)`, calcolato in `f64` e poi convertito in `f32`, quindi gli errori restano sotto il millimetro vicino alla camera. I poligoni non al suolo sono spinti verso la camera con un bias moltiplicativo su `z` (reversed-Z) per evitare z-fighting con il terreno.
+
+### Poligoni al suolo (clampToGround)
+
+Sono prismi chiusi (`OverlayBuilder::add_ground_volume`: calotte sopra e sotto il terreno campionato, ±3 km più la freccia della corda, e pareti sui lati di bordo della triangolazione), disegnati con la tecnica z-fail degli stencil shadow volume:
+
+1. pass stencil senza colore: le facce posteriori dietro il terreno incrementano, quelle anteriori decrementano;
+2. pass colore sulle facce posteriori dove lo stencil è diverso da zero, che poi viene azzerato.
+
+Il colore cade esattamente sul terreno visibile a qualsiasi LOD, funziona con l'occhio dentro il volume e ogni pixel è fuso una volta per gruppo. Il depth buffer è `Depth32FloatStencil8` (feature richiesta all'avvio in `main.rs`), con fallback `Depth24PlusStencil8`.
 
 ## Tile e cache
 
