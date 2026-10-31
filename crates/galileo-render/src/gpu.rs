@@ -979,6 +979,35 @@ impl GlobeRenderer {
                     None => continue,
                 };
                 let bias = if layer == 0 { 0.0 } else { 2e-5 };
+                // Fading-in base imagery: the coarser texture first, then the new one blended over it.
+                if layer == 0
+                    && let Some(t) = tex
+                    && t.alpha < 1.0
+                {
+                    let (under_bg, under_rect) = t
+                        .under
+                        .and_then(|(k, r)| self.textures.get(&k).map(|g| (&g.bind_group, r)))
+                        .unwrap_or((&self.fallback.bind_group, [0.0, 0.0, 1.0]));
+                    ops.push((
+                        Op::Tile {
+                            mesh,
+                            tex: under_bg,
+                            blend: false,
+                        },
+                        uniforms.len() as u32,
+                    ));
+                    uniforms.push(mk(*center, under_rect, [1.0; 4], 0.0));
+                    ops.push((
+                        Op::Tile {
+                            mesh,
+                            tex: bg,
+                            blend: true,
+                        },
+                        uniforms.len() as u32,
+                    ));
+                    uniforms.push(mk(*center, rect, [1.0, 1.0, 1.0, t.alpha], 0.0));
+                    continue;
+                }
                 ops.push((
                     Op::Tile {
                         mesh,

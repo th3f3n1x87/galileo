@@ -63,7 +63,12 @@ enum ImgState {
 struct ImgEntry {
     state: ImgState,
     last_used: u64,
+    /// When the texture became resident on the GPU (drives the fade-in).
+    resident_since: Option<Instant>,
 }
+
+/// Fade-in time of newly loaded imagery over its coarser ancestor.
+const FADE_SECS: f32 = 0.35;
 
 enum TerrainState {
     Queued,
@@ -95,6 +100,10 @@ struct MeshEntry {
 pub struct TileTexture {
     pub key: TileKey,
     pub rect: [f32; 3],
+    /// Below 1 while fading in over `under`.
+    pub alpha: f32,
+    /// Coarser resident texture shown beneath a fading one (`None`: the fallback color).
+    pub under: Option<(TileKey, [f32; 3])>,
 }
 
 #[derive(Clone, Debug)]
@@ -113,6 +122,8 @@ pub struct GlobeFrame {
     pub mesh_uploads: Vec<(TileId, Arc<TileMesh>)>,
     pub mesh_evictions: Vec<TileId>,
     pub draws: Vec<TileDraw>,
+    /// Some imagery is still fading in: keep repainting.
+    pub fading: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -251,6 +262,7 @@ impl Globe {
         let e = self.images.entry(key).or_insert(ImgEntry {
             state: ImgState::Queued,
             last_used: frame,
+            resident_since: None,
         });
         e.last_used = frame;
         match &e.state {
@@ -284,6 +296,7 @@ impl Globe {
         src: &Arc<TileSource>,
         t: TileId,
         priority: f64,
+        fade: bool,
     ) -> Option<TileTexture> {
         let hash = src.content_hash();
         let own = t.ancestor(src.max_zoom.min(MAX_IMAGERY_ZOOM));
@@ -297,12 +310,33 @@ impl Globe {
                 tile: a,
             };
             if self.is_resident(&key) {
+                let mut alpha = 1.0;
                 if let Some(e) = self.images.get_mut(&key) {
                     e.last_used = self.frame;
+                    if fade && let Some(at) = e.resident_since {
+                        alpha = (at.elapsed().as_secs_f32() / FADE_SECS).min(1.0);
+                    }
+                }
+                let mut under = None;
+                if alpha < 1.0 {
+                    let mut p = a.parent();
+                    while let Some(pa) = p {
+                        let k = TileKey {
+                            source: hash,
+                            tile: pa,
+                        };
+                        if self.is_resident(&k) {
+                            under = Some((k, t.rect_in_ancestor(pa)));
+                            break;
+                        }
+                        p = pa.parent();
+                    }
                 }
                 return Some(TileTexture {
                     key,
                     rect: t.rect_in_ancestor(a),
+                    alpha,
+                    under,
                 });
             }
             a = a.parent()?;
@@ -478,6 +512,8 @@ impl Globe {
             let e = self.images.get_mut(&k).unwrap();
             if let ImgState::Ready(img) = std::mem::replace(&mut e.state, ImgState::Resident) {
                 frame.image_uploads.push((k, img));
+                // Coarse fallback levels appear at once; finer ones fade in.
+                e.resident_since = (k.tile.z > 2).then(Instant::now);
             }
         }
 
@@ -529,10 +565,11 @@ impl Globe {
             };
             let base = imagery
                 .as_ref()
-                .and_then(|s| self.texture_for(s, t, priority));
+                .and_then(|s| self.texture_for(s, t, priority, true));
+            frame.fading |= base.is_some_and(|b| b.alpha < 1.0);
             let ov = overlays
                 .iter()
-                .map(|s| self.texture_for(s, t, priority - 1.0))
+                .map(|s| self.texture_for(s, t, priority - 1.0, false))
                 .collect();
             max_zoom_drawn = max_zoom_drawn.max(t.z);
             frame.draws.push(TileDraw {

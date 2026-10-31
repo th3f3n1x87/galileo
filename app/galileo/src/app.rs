@@ -898,6 +898,7 @@ impl GalileoApp {
             }
         }
         let frame = self.globe.update(&view);
+        animating |= frame.fading;
 
         let mut draw_overlays: Vec<u64> = vec![GRID_ID];
         let mut draw_images = Vec::new();

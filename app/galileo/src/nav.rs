@@ -19,7 +19,14 @@ pub struct Navigator {
     flight: Option<Flight>,
     /// Smoothed terrain height under the target.
     target_ground: Option<f64>,
+    /// Wheel zoom still to apply (natural log of the range factor), eased over a few frames.
+    zoom_pending: f64,
+    /// World point kept under the cursor while the wheel zoom eases, with its screen position (px).
+    zoom_anchor: Option<(DVec3, (f64, f64))>,
 }
+
+/// Time constant of the wheel zoom easing (seconds).
+const ZOOM_EASE: f64 = 0.09;
 
 /// Intersect a ray with the sphere of radius `r` centered at the earth center.
 fn ray_sphere(ray: &Ray, r: f64) -> Option<DVec3> {
@@ -88,6 +95,27 @@ impl Navigator {
 
     pub fn stop(&mut self) {
         self.flight = None;
+    }
+
+    fn stop_zoom(&mut self) {
+        self.zoom_pending = 0.0;
+        self.zoom_anchor = None;
+    }
+
+    /// Change the range by `exp(step)` keeping the anchor (if any) under its screen position.
+    fn zoom_by(&mut self, step: f64, view: &ViewState) {
+        let before = self.camera.range;
+        self.camera.range = (before * step.exp()).clamp(2.0, MAX_RANGE);
+        if self.camera.range == before {
+            self.stop_zoom();
+            return;
+        }
+        if let Some((a, (x, y))) = self.zoom_anchor {
+            let v2 = self.camera.view(view.width, view.height, self.camera.range);
+            if let Some(c) = ray_sphere(&v2.ray(x, y), a.length()) {
+                self.camera.rotate_globe(a, c);
+            }
+        }
     }
 
     /// Camera looking at a lat/lon bounding box (west, south, east, north).
@@ -172,6 +200,7 @@ impl Navigator {
             || (response.dragged_by(PointerButton::Primary) && (modifiers.shift || modifiers.ctrl));
         if response.drag_started_by(PointerButton::Primary) && !modifiers.shift && !modifiers.ctrl {
             self.stop();
+            self.stop_zoom();
             self.grab = response
                 .interact_pointer_pos()
                 .and_then(|p| {
@@ -201,31 +230,66 @@ impl Navigator {
         // Right drag: zoom (Google Earth style).
         if response.dragged_by(PointerButton::Secondary) {
             self.stop();
+            self.stop_zoom();
             let dy = response.drag_delta().y as f64;
             self.camera.range *= (dy * 0.01 * zoom_speed).exp();
             changed = true;
         }
 
-        // Wheel: zoom towards the cursor.
+        // Wheel: zoom towards the cursor. Each notch adds to a target that is reached with an
+        // exponential ease, so the motion is continuous instead of one jump per notch.
         if response.hovered() {
-            let scroll = ui.input(|i| i.smooth_scroll_delta.y + i.zoom_delta().ln() * 300.0) as f64;
+            let scroll = ui.input(|i| {
+                // Raw wheel events: egui's smoothed delta would be eased twice.
+                let wheel: f32 = i
+                    .events
+                    .iter()
+                    .map(|e| match e {
+                        egui::Event::MouseWheel { unit, delta, .. } => {
+                            delta.y
+                                * match unit {
+                                    egui::MouseWheelUnit::Point => 1.0,
+                                    egui::MouseWheelUnit::Line => 50.0,
+                                    egui::MouseWheelUnit::Page => 500.0,
+                                }
+                        }
+                        _ => 0.0,
+                    })
+                    .sum();
+                wheel + i.zoom_delta().ln() * 300.0
+            }) as f64;
             if scroll.abs() > 0.01
                 && let Some(p) = pointer
             {
                 self.stop();
                 let (x, y) = to_px(p);
-                let anchor = pick_ground(view, x, y, height).map(|(w, _, _)| w);
-                let factor = (-scroll * 0.0025 * zoom_speed).exp();
-                self.camera.range = (self.camera.range * factor).clamp(2.0, MAX_RANGE);
-                if let Some(a) = anchor {
-                    // Re-project with the new range and rotate so the anchor stays under the cursor.
-                    let v2 = self.camera.view(view.width, view.height, self.camera.range);
-                    if let Some(c) = ray_sphere(&v2.ray(x, y), a.length()) {
-                        self.camera.rotate_globe(a, c);
-                    }
+                let moved = self
+                    .zoom_anchor
+                    .is_none_or(|(_, (ax, ay))| (ax - x).abs() + (ay - y).abs() > 2.0);
+                if moved {
+                    self.zoom_anchor = pick_ground(view, x, y, height).map(|(w, _, _)| (w, (x, y)));
                 }
-                changed = true;
+                let step = -scroll * 0.0025 * zoom_speed;
+                // Reversing direction cancels the remaining motion instead of fighting it.
+                if step * self.zoom_pending < 0.0 {
+                    self.zoom_pending = 0.0;
+                }
+                self.zoom_pending += step;
             }
+        }
+        if self.zoom_pending != 0.0 {
+            let k = 1.0 - (-dt.max(1e-3) / ZOOM_EASE).exp();
+            let step = if self.zoom_pending.abs() < 1e-3 {
+                self.zoom_pending
+            } else {
+                self.zoom_pending * k
+            };
+            self.zoom_pending -= step;
+            self.zoom_by(step, view);
+            if self.zoom_pending == 0.0 {
+                self.zoom_anchor = None;
+            }
+            changed = true;
         }
 
         // Double click: zoom in (left) / out (right) around the clicked point.
