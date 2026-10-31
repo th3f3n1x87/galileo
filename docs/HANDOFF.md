@@ -38,6 +38,8 @@ Seconda tornata di richieste (stessa sessione):
 5. Cerchio nel righello. Compila ma **non è stato provato a mano**.
 6. Zoom a scatti: zoom con easing (`nav.rs`, `zoom_pending`) e fade-in delle tile (`globe.rs`, `FADE_SECS`). **Da far giudicare all'utente.**
 
+7. Esplorazione a terra con l'omino (`app/galileo/src/walk.rs`, `Navigator::walk`). La camera in prima persona è un `OrbitCamera` con range 1 m e tilt oltre i 90°: nel resto del codice non cambia nulla. Il LOD ora è a priorità (`Globe::select`). Verificato con autoshot (`GALILEO_WALK`) davanti al Cervino. **Da provare a mano**: il trascinamento dell'omino, la discesa, WASD, l'uscita. Nota per l'utente: a terra le immagini vicine restano sfocate perché Esri arriva al massimo a z19 (circa 0,3 m/px). Per le foto a livello strada servirebbero le API di Mapillary con un token gratuito (Street View non è utilizzabile per i termini d'uso).
+
 "Ed altro" (richiesta generica dell'utente su ciò che manca rispetto a Google Earth), da proporre nella prossima sessione: percorso e poligono 3D nel righello, tour, slider temporale, import GPX/CSV, edifici 3D.
 
 ## Regole concordate con l'utente

@@ -12,6 +12,7 @@ mod resources;
 mod settings;
 mod tools;
 mod ui;
+mod walk;
 
 use eframe::egui;
 

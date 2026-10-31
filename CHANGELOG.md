@@ -5,6 +5,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Aggiunto
+- **Esplorazione a terra con l'omino** (come il Pegman di Google Earth): trascina l'omino (sotto i controlli di navigazione) sul globo, oppure cliccalo, per scendere al suolo con una discesa animata. Muoviti con W A S D o le frecce, guardati intorno trascinando, Shift per correre, Ctrl per andare piano, Q/E per abbassarti o alzarti (da 0,5 m a 3 km), doppio clic per andare in un punto, rotella per lo zoom ottico, Esc per tornare alla vista dall'alto. La quota segue il terreno.
 - Spostamento dei segnaposto con il mouse: in Proprietà spunta "Sposta con il mouse" (oppure "✏ Modifica sul globo" dal menu contestuale o dal balloon), poi trascina l'icona sul globo. Lo stesso comando attiva la modifica dei vertici di percorsi e poligoni.
 - Selettore di icone per i segnaposto: oltre 90 icone standard (puntine, segnalini colorati, numeri e lettere, forme, luoghi, trasporti, natura), icona da file (copiata in `%APPDATA%\Galileo\data\icons` e inclusa nei KMZ esportati), icona da URL o puntina predefinita.
 - `hotSpot` scritto per puntine e segnalini, così gli altri visualizzatori le ancorano come Galileo.
@@ -13,6 +14,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 - Opacità di linee e aree regolabile con un cursore in Proprietà.
 
 ### Modificato
+- La selezione del LOD raffina per prime le tile con l'errore maggiore (le più vicine): quando il budget di disegno si esaurisce, per esempio guardando l'orizzonte da terra, restano nitide quelle vicine.
 - Zoom con la rotella fluido: gli scatti si sommano a un obiettivo raggiunto con un'animazione morbida, mantenendo fermo il punto sotto il cursore.
 - Le immagini appena caricate compaiono in dissolvenza (350 ms) sopra la versione meno dettagliata, invece di passare di colpo da sgranata a nitida.
 - Le maniglie di modifica si agganciano dal punto in cui inizia il trascinamento, mantengono l'offset del mouse e mostrano il cursore a mano.

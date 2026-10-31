@@ -170,6 +170,19 @@ impl GalileoApp {
                 camera.heading = n.get(4).copied().unwrap_or(0.0);
             }
         }
+        let mut nav = Navigator::new(camera);
+        // Diagnostics: GALILEO_WALK="lat,lon[,heading,pitch]" starts at ground level.
+        if let Ok(v) = std::env::var("GALILEO_WALK") {
+            let n: Vec<f64> = v.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+            if n.len() >= 2 {
+                let mut w = crate::walk::Walk::at(
+                    LatLon::new(n[0], n[1]),
+                    n.get(2).copied().unwrap_or(0.0),
+                );
+                w.pitch = n.get(3).copied().unwrap_or(0.0);
+                nav.walk = Some(w);
+            }
+        }
         let autoshot = std::env::var("GALILEO_AUTOSHOT").ok().and_then(|v| {
             let (p, t) = v.split_once(';')?;
             Some((PathBuf::from(p), t.parse().ok()?, false))
@@ -179,7 +192,7 @@ impl GalileoApp {
             paths,
             globe,
             missing,
-            nav: Navigator::new(camera),
+            nav,
             places,
             renders: HashMap::new(),
             overlay_updates: Vec::new(),
@@ -978,6 +991,8 @@ impl GalileoApp {
         self.paint_vertex_handles(&painter, rect, &view, ppp);
         self.paint_profile_marker(&painter, rect, &view, ppp);
         self.compass(ui, rect);
+        self.pegman(ui, rect, &view, ppp);
+        self.walk_hud(ui, rect);
         if self.settings.show_debug {
             self.debug_overlay(&painter, rect);
         }
@@ -1618,6 +1633,9 @@ impl GalileoApp {
                 .clicked()
         };
         let now = Self::now(ui.ctx());
+        if self.nav.walking() {
+            return;
+        }
         if btn(ui, 96.0, "+", "Zoom avanti") {
             let mut to = self.nav.camera;
             to.range *= 0.5;
@@ -1637,6 +1655,145 @@ impl GalileoApp {
             let mut to = self.nav.camera;
             to.tilt = if to.tilt > 30.0 { 0.0 } else { 60.0 };
             self.nav.fly_to(to, now, 2.0);
+        }
+    }
+
+    /// Pegman under the navigation buttons: drag it onto the globe (or click it) to explore at
+    /// ground level.
+    fn pegman(&mut self, ui: &mut egui::Ui, rect: Rect, view: &ViewState, ppp: f32) {
+        let center = Pos2::new(rect.max.x - 46.0, rect.min.y + 232.0);
+        let area = Rect::from_center_size(center, Vec2::new(30.0, 36.0));
+        let resp = ui.interact(area, egui::Id::unique("pegman"), Sense::click_and_drag());
+        let painter = ui.painter();
+        let walking = self.nav.walking();
+        let hot = resp.hovered() || resp.dragged();
+        painter.rect(
+            area,
+            6.0,
+            if walking {
+                Color32::from_rgb(40, 110, 200)
+            } else if hot {
+                Color32::from_black_alpha(170)
+            } else {
+                Color32::from_black_alpha(120)
+            },
+            Stroke::new(1.5, Color32::from_white_alpha(160)),
+            egui::StrokeKind::Inside,
+        );
+        let gold = Color32::from_rgb(255, 196, 30);
+        let now = Self::now(ui.ctx());
+        if walking {
+            crate::walk::draw_pegman(
+                painter,
+                area.center_bottom() - Vec2::new(0.0, 5.0),
+                26.0,
+                gold,
+            );
+            if resp
+                .on_hover_text("Torna alla vista dall'alto (Esc)")
+                .clicked()
+            {
+                self.nav.exit_walk(now);
+            }
+            return;
+        }
+        let pick = |p: Pos2| {
+            let h = |q: LatLon| self.globe.height_at(q);
+            pick_ground(
+                view,
+                ((p.x - rect.min.x) * ppp) as f64,
+                ((p.y - rect.min.y) * ppp) as f64,
+                &h,
+            )
+            .map(|r| r.1)
+        };
+        if resp.dragged()
+            && let Some(p) = resp.interact_pointer_pos()
+        {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            let fg = ui.ctx().layer_painter(egui::LayerId::new(
+                egui::Order::Tooltip,
+                egui::Id::unique("pegman-drag"),
+            ));
+            if rect.contains(p) && pick(p).is_some() {
+                fg.add(egui::Shape::ellipse_stroke(
+                    p,
+                    Vec2::new(14.0, 6.0),
+                    Stroke::new(2.0, Color32::from_rgb(0, 160, 255)),
+                ));
+            }
+            crate::walk::draw_pegman(&fg, p, 34.0, gold);
+        } else {
+            crate::walk::draw_pegman(
+                painter,
+                area.center_bottom() - Vec2::new(0.0, 5.0),
+                26.0,
+                if hot {
+                    gold
+                } else {
+                    Color32::from_rgb(230, 175, 40)
+                },
+            );
+        }
+        let drop = if resp.drag_stopped() {
+            ui.ctx()
+                .input(|i| i.pointer.latest_pos())
+                .filter(|p| rect.contains(*p) && !area.contains(*p))
+        } else if resp.clicked() {
+            Some(rect.center())
+        } else {
+            None
+        };
+        resp.on_hover_text(
+            "Trascina l'omino sul globo per esplorare il terreno a livello del suolo",
+        );
+        if let Some(p) = drop
+            && let Some(ll) = pick(p)
+        {
+            let g = self.globe.height_at(ll);
+            self.nav.enter_walk(ll, now, g);
+            self.balloon = None;
+        }
+    }
+
+    /// Help bar shown while exploring at ground level.
+    fn walk_hud(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        let Some(w) = &self.nav.walk else { return };
+        let height = w.height;
+        let units = self.settings.units;
+        let mut exit = false;
+        egui::Area::new(egui::Id::unique("walk-hud"))
+            .fixed_pos(Pos2::new(rect.center().x, rect.min.y + 10.0))
+            .pivot(egui::Align2::CENTER_TOP)
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.strong("🚶 Esplorazione a terra");
+                        ui.separator();
+                        let h = if units == galileo_core::coords::Units::Metric && height < 100.0 {
+                            format!("{height:.1} m")
+                        } else {
+                            galileo_core::coords::format_altitude(height, units)
+                        };
+                        ui.label(format!("occhi a {h} dal suolo"));
+                        ui.separator();
+                        if ui.button("⬆ Esci (Esc)").clicked() {
+                            exit = true;
+                        }
+                    });
+                    ui.label(
+                        egui::RichText::new(
+                            "W A S D / frecce: muoviti · trascina: guardati intorno · Shift: corri · Ctrl: piano · \
+                             Q/E: abbassati/alzati · doppio clic: vai lì · rotella: zoom",
+                        )
+                        .small()
+                        .weak(),
+                    );
+                });
+            });
+        if exit {
+            self.nav.exit_walk(Self::now(ui.ctx()));
         }
     }
 
@@ -1744,8 +1901,15 @@ impl GalileoApp {
             let s = self.globe.stats;
             println!("missing tex/mesh={:?}", self.missing_total);
             println!(
-                "autoshot saved: draws={} textures={} meshes={} heightmaps={} queued={} inflight={} fps={:.0}",
-                s.draws, s.resident_images, s.meshes, s.heightmaps, s.queued, s.inflight, self.fps
+                "autoshot saved: draws={} textures={} meshes={} heightmaps={} queued={} inflight={} fps={:.0} max_zoom={}",
+                s.draws,
+                s.resident_images,
+                s.meshes,
+                s.heightmaps,
+                s.queued,
+                s.inflight,
+                self.fps,
+                s.max_zoom
             );
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;

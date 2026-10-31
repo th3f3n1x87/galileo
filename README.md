@@ -19,6 +19,7 @@ Piattaforma principale: **Windows** (DirectX 12 / Vulkan). Linux e macOS sono pr
 - **Righello**: linea, percorso, poligono e cerchio con lunghezza, direzione, raggio, perimetro e area geodetici (WGS84).
 - **Profilo altimetrico** di percorsi e tracce: grafico interattivo con quote, dislivelli e pendenze, punto corrispondente sul globo e selezione di un tratto.
 - **Ricerca**: luoghi e indirizzi (Nominatim/OSM) o coordinate (decimali, GMS).
+- **Esplorazione a terra**: trascina l'omino sul globo per camminare sul terreno in prima persona (WASD, mouse per guardarsi intorno, Q/E per la quota, Esc per uscire).
 - **Altro**: griglia lat/lon adattiva, bussola, salva immagine, coordinate e quota sotto il cursore, unità metriche/imperiali, statistiche (F3).
 
 ## Requisiti
@@ -57,6 +58,7 @@ cargo test -p galileo-tiles -p galileo-services -- --ignored   # test di rete
 | Segnaposto · percorso · poligono · righello | `Ctrl+Shift+P` · `T` · `G` · `R` |
 | Termina disegno · annulla ultimo punto · annulla | `Invio` / doppio clic · `Backspace` · `Esc` |
 | Salva immagine · statistiche | `Ctrl+Alt+S` · `F3` |
+| Esplorazione a terra | trascina l'omino sul globo; poi `W A S D`/frecce, trascina per guardare, `Shift` corri, `Q`/`E` quota, doppio clic vai lì, `Esc` esci |
 
 ## Dati e file
 

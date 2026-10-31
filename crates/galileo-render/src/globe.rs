@@ -408,23 +408,65 @@ impl Globe {
         (center, r)
     }
 
+    /// Quadtree LOD: refine the visible tile with the largest screen-space error first, so when
+    /// the draw budget runs out (e.g. at ground level looking at the horizon) the tiles near the
+    /// eye are the sharp ones.
     fn select(&self, view: &ViewState, max_z: u8) -> Vec<(TileId, f64)> {
-        let mut out = Vec::new();
-        let mut stack: Vec<TileId> = TileId::ROOT.children().to_vec();
+        struct Cand {
+            err: f64,
+            tile: TileId,
+            dist: f64,
+        }
+        impl PartialEq for Cand {
+            fn eq(&self, o: &Self) -> bool {
+                self.err == o.err
+            }
+        }
+        impl Eq for Cand {}
+        impl PartialOrd for Cand {
+            fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
+                Some(self.cmp(o))
+            }
+        }
+        impl Ord for Cand {
+            fn cmp(&self, o: &Self) -> std::cmp::Ordering {
+                self.err.total_cmp(&o.err)
+            }
+        }
         let threshold = self.config.lod_threshold.max(0.25);
-        while let Some(t) = stack.pop() {
+        let eval = |t: TileId| -> Option<Cand> {
             let (center, radius) = self.bounding_sphere(t);
             if !view.sphere_visible(center, radius) {
-                continue;
+                return None;
             }
-            let d = (center.distance(view.eye) - radius).max(view.near);
+            let dist = (center.distance(view.eye) - radius).max(view.near);
             let texel = t.width_meters() / 256.0;
-            let texel_px = texel / view.meters_per_pixel(d);
-            let can_refine = t.z < max_z && out.len() + stack.len() < self.config.max_draws;
-            if can_refine && (texel_px > threshold || t.z < 2) {
-                stack.extend_from_slice(&t.children());
+            let mut err = texel / view.meters_per_pixel(dist);
+            if t.z < 2 {
+                err = f64::MAX;
+            }
+            Some(Cand { err, tile: t, dist })
+        };
+        let mut heap: std::collections::BinaryHeap<Cand> = TileId::ROOT
+            .children()
+            .into_iter()
+            .filter_map(eval)
+            .collect();
+        let mut out = Vec::new();
+        while let Some(c) = heap.pop() {
+            let refine = c.tile.z < max_z
+                && c.err > threshold
+                && out.len() + heap.len() + 4 <= self.config.max_draws;
+            if refine {
+                heap.extend(c.tile.children().into_iter().filter_map(eval));
             } else {
-                out.push((t, d));
+                out.push((c.tile, c.dist));
+                if c.err <= threshold || c.tile.z >= max_z {
+                    continue;
+                }
+                // Budget exhausted: everything left stays at its current level.
+                out.extend(heap.drain().map(|c| (c.tile, c.dist)));
+                break;
             }
         }
         out

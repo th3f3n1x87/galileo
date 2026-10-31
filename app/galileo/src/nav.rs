@@ -5,6 +5,8 @@ use galileo_core::camera::{MAX_RANGE, ViewState};
 use galileo_core::ellipsoid::{ecef_to_lla, lla_to_ecef};
 use galileo_core::{DVec3, LatLon, OrbitCamera, Ray};
 
+use crate::walk::Walk;
+
 struct Flight {
     from: OrbitCamera,
     to: OrbitCamera,
@@ -23,6 +25,9 @@ pub struct Navigator {
     zoom_pending: f64,
     /// World point kept under the cursor while the wheel zoom eases, with its screen position (px).
     zoom_anchor: Option<(DVec3, (f64, f64))>,
+    /// Ground-level exploration; while set it drives `camera`.
+    pub walk: Option<Walk>,
+    last_tick: Option<f64>,
 }
 
 /// Time constant of the wheel zoom easing (seconds).
@@ -79,7 +84,31 @@ impl Navigator {
         self.flight.is_some()
     }
 
+    pub fn walking(&self) -> bool {
+        self.walk.is_some()
+    }
+
+    /// Go down to the ground at `at` (pegman dropped on the globe).
+    pub fn enter_walk(&mut self, at: LatLon, now: f64, ground: f64) {
+        self.flight = None;
+        self.stop_zoom();
+        self.walk = Some(Walk::enter(&self.camera, at, now, ground));
+    }
+
+    /// Leave ground level, flying up to an orbit view of the current spot.
+    pub fn exit_walk(&mut self, now: f64) {
+        if let Some(w) = self.walk.take() {
+            self.camera = w.to_orbit();
+            let to = w.exit_camera();
+            self.target_ground = Some(to.target_alt);
+            self.fly_to(to, now, 1.5);
+        }
+    }
+
     pub fn fly_to(&mut self, to: OrbitCamera, now: f64, speed: f64) {
+        if let Some(w) = self.walk.take() {
+            self.camera = w.to_orbit();
+        }
         let a = lla_to_ecef(self.camera.target.lat, self.camera.target.lon, 0.0).normalize();
         let b = lla_to_ecef(to.target.lat, to.target.lon, 0.0).normalize();
         let angle = a.dot(b).clamp(-1.0, 1.0).acos();
@@ -139,6 +168,13 @@ impl Navigator {
 
     /// Advance animation and keep the camera above the terrain. Returns true while animating.
     pub fn tick(&mut self, now: f64, height: &dyn Fn(LatLon) -> f64) -> bool {
+        let dt = self.last_tick.map_or(0.016, |t| (now - t).clamp(0.0, 0.1));
+        self.last_tick = Some(now);
+        if let Some(w) = &mut self.walk {
+            let moving = w.tick(now, dt, height);
+            self.camera = w.to_orbit();
+            return moving;
+        }
         let mut animating = false;
         if let Some(f) = &self.flight {
             let t = ((now - f.start) / f.duration).clamp(0.0, 1.0);
@@ -191,6 +227,23 @@ impl Navigator {
                 ((p.y - rect.min.y) * ppp) as f64,
             )
         };
+        if let Some(w) = &mut self.walk {
+            let (mut changed, exit) = w.input(ui, response);
+            if response.double_clicked()
+                && let Some(p) = response.interact_pointer_pos()
+            {
+                let (x, y) = to_px(p);
+                if let Some((_, ll, _)) = pick_ground(view, x, y, height) {
+                    w.glide_to(ll, ui.input(|i| i.time));
+                    changed = true;
+                }
+            }
+            if exit {
+                self.exit_walk(ui.input(|i| i.time));
+                changed = true;
+            }
+            return changed;
+        }
         let mut changed = false;
         let (modifiers, dt) = ui.input(|i| (i.modifiers, i.stable_dt as f64));
         let pointer = response.hover_pos().or(response.interact_pointer_pos());
