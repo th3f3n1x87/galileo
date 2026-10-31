@@ -541,7 +541,11 @@ mod tests {
         let s = stats(&p.dist, &p.ground, 0, p.ground.len() - 1);
         assert!(p.path.is_none());
         assert!((s.max - 4478.0).abs() < 250.0, "max {}", s.max);
-        assert!((1500.0..1800.0).contains(&p.ground[0]), "start {}", p.ground[0]);
+        assert!(
+            (1500.0..1800.0).contains(&p.ground[0]),
+            "start {}",
+            p.ground[0]
+        );
         assert!(s.gain > 2500.0, "gain {}", s.gain);
     }
 
