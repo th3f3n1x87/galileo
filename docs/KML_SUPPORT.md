@@ -13,7 +13,7 @@ Legenda: ✅ letto, scritto e visualizzato · 🟡 letto e scritto, visualizzazi
 | gx:Track, gx:MultiTrack | 🟡 | disegnato come linea; tempi `when` preservati |
 | Model | 💾 | |
 | Style, StyleMap (normal/highlight) | ✅ | IconStyle (colore, scala, href), LabelStyle, LineStyle, PolyStyle (fill, outline) |
-| IconStyle heading, hotSpot | 🟡 | letti e scritti; rotazione e hotSpot non applicati (l'hotSpot è approssimato per i pushpin) |
+| IconStyle heading, hotSpot | 🟡 | letti e scritti; rotazione non applicata, hotSpot ricavato dall'icona (puntine e segnalini sulla punta, altre al centro). Scegliendo un'icona Galileo scrive l'hotSpot standard di puntine e segnalini |
 | BalloonStyle, ListStyle | 💾 | il balloon mostra nome, descrizione (HTML convertito in testo) ed ExtendedData |
 | altitudeMode / gx:altitudeMode | ✅ | clampToGround, relativeToGround, absolute; seaFloor trattati come ground |
 | LookAt, Camera | ✅ | usati da "Vola" e all'apertura del file |
@@ -32,4 +32,5 @@ Legenda: ✅ letto, scritto e visualizzato · 🟡 letto e scritto, visualizzazi
 
 - "Salva luogo come" esporta la feature selezionata in un nuovo Document, con tutti gli stili condivisi del layer d'origine (i riferimenti `#id` continuano a funzionare) e le sue risorse KMZ.
 - Le modifiche di stile fatte in Galileo vengono salvate come `Style` inline: lo `styleUrl` resta e lo stile inline ha la precedenza.
+- Le icone scelte da file (percorso locale assoluto) vengono copiate in `files/` dentro il KMZ e i loro href riscritti; nell'export KML restano percorsi locali.
 - I colori sono scritti in `aabbggrr` e le coordinate nella forma più corta che si rilegge identica.

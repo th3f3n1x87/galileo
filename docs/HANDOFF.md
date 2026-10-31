@@ -25,6 +25,13 @@ Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa
 - Le calotte polari (>85.05°) sono colori piatti.
 - Linux e macOS non sono mai stati compilati.
 
+## Sessione 2026-10-31 (non rilasciata, su `main`)
+Richieste dell'utente dopo la prova dei segnaposto:
+1. Spostare i segnaposto con il mouse dopo aver abilitato la modifica, come per percorsi e poligoni. Fatto: checkbox in Proprietà, voce "✏ Modifica sul globo" nel menu dell'albero e nel balloon. Si trascina l'intera icona (`edit_handles`/`handle_at` in `app.rs`).
+2. Cambiare l'icona dei segnaposto. Fatto: `app/galileo/src/icons.rs` contiene la palette delle icone standard Google `mapfiles/kml` (scaricate via HTTP, in cache), le icone da file e da URL, l'hotSpot e `pack_local_icons` per l'export KMZ.
+
+Verificato: test, clippy e un autoshot con 10 icone della palette (ancoraggio corretto). **Da provare a mano con l'utente**: il trascinamento e il selettore nella finestra Proprietà.
+
 ## Regole concordate con l'utente
 - **GitHub Actions solo manuali** (`workflow_dispatch`): i test si fanno in locale. La CI parte solo quando l'utente dice "facciamo test con rilascio" (`gh workflow run ci.yml`).
 - Release locali: `pwsh scripts/release.ps1 -Version X.Y.Z` (test, build, zip, tag, `gh release create`).

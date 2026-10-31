@@ -43,6 +43,11 @@ impl Paths {
         self.data_dir.join("myplaces.kml")
     }
 
+    /// Icons imported by the user, referenced by absolute path from My Places.
+    pub fn icons_dir(&self) -> PathBuf {
+        self.data_dir.join("icons")
+    }
+
     pub fn tile_cache_dir(&self) -> PathBuf {
         self.cache_dir.join("tiles")
     }

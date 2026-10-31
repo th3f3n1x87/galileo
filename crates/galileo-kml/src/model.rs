@@ -472,6 +472,27 @@ impl Feature {
         rec(self, &mut Vec::new(), f);
     }
 
+    /// Visit every style defined on this feature or below it, including inline StyleMap pairs.
+    pub fn for_each_style_mut(&mut self, f: &mut dyn FnMut(&mut Style)) {
+        for s in self.common_mut().styles.iter_mut() {
+            match s {
+                StyleSelector::Style(st) => f(st),
+                StyleSelector::StyleMap(m) => {
+                    for (_, r) in m.pairs.iter_mut() {
+                        if let StyleRef::Inline(st) = r {
+                            f(st);
+                        }
+                    }
+                }
+            }
+        }
+        if let Feature::Container(c) = self {
+            for ch in c.children.iter_mut() {
+                ch.for_each_style_mut(f);
+            }
+        }
+    }
+
     /// Visit every coordinate of every geometry below this feature.
     pub fn for_each_coord(&self, f: &mut dyn FnMut(&Coord)) {
         match self {

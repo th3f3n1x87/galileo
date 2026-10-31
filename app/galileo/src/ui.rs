@@ -9,6 +9,7 @@ use galileo_kml::{
 use galileo_tiles::{LayerKind, TerrainEncoding};
 
 use crate::app::{GalileoApp, PropsDialog, kind_icon};
+use crate::icons;
 use crate::places::{FeatureRef, MY_PLACES, new_folder};
 use crate::tools::{RulerMode, Tool, measure};
 
@@ -17,6 +18,7 @@ enum TreeAction {
     FlyTo(FeatureRef),
     SetVisible(FeatureRef, bool),
     Props(FeatureRef),
+    EditOnGlobe(FeatureRef),
     Delete(FeatureRef),
     SaveAs(FeatureRef),
     AddFolder(FeatureRef),
@@ -291,6 +293,14 @@ impl GalileoApp {
         }
     }
 
+    /// Open the properties with dragging on the globe already enabled.
+    pub fn edit_on_globe(&mut self, r: FeatureRef) {
+        self.open_props(r);
+        if let Some(d) = &mut self.props {
+            d.edit_vertices = true;
+        }
+    }
+
     pub fn open_props(&mut self, r: FeatureRef) {
         if let Some(f) = self.places.get(&r).cloned() {
             self.props = Some(PropsDialog {
@@ -298,6 +308,8 @@ impl GalileoApp {
                 original: f,
                 is_new: false,
                 edit_vertices: false,
+                icon_picker: false,
+                icon_url: String::new(),
             });
         }
     }
@@ -454,6 +466,7 @@ impl GalileoApp {
                     }
                 }
                 TreeAction::Props(r) => self.open_props(r),
+                TreeAction::EditOnGlobe(r) => self.edit_on_globe(r),
                 TreeAction::Delete(r) => self.confirm_delete = Some(r),
                 TreeAction::SaveAs(r) => self.save_feature_as(ctx, &r),
                 TreeAction::AddFolder(r) => {
@@ -715,6 +728,8 @@ impl GalileoApp {
         };
         let is_new = dlg.is_new;
         let mut edit_vertices = dlg.edit_vertices;
+        let mut icon_picker = dlg.icon_picker;
+        let mut icon_url = dlg.icon_url.clone();
         let mut changed = false;
         let mut close: Option<bool> = None; // Some(true) = OK, Some(false) = Cancel
         let mut style_changed = false;
@@ -724,6 +739,40 @@ impl GalileoApp {
             .map(|l| l.styles.clone())
             .unwrap_or_default();
         let mut rs = layer_styles.resolve(f.common(), false);
+        let is_point = matches!(
+            &f,
+            Feature::Placemark(galileo_kml::Placemark {
+                geometry: Some(Geometry::Point(_)),
+                ..
+            })
+        );
+        // Textures are fetched up front: the window closure cannot borrow `self` mutably.
+        let current_icon = rs
+            .icon_href
+            .clone()
+            .filter(|_| is_point)
+            .and_then(|h| self.icon_texture(ctx, target.layer, &h));
+        let palette: Vec<PaletteGroup> = if is_point && icon_picker {
+            icons::PALETTE
+                .iter()
+                .map(|(group, names)| {
+                    let items = names
+                        .iter()
+                        .map(|n| {
+                            let u = icons::url(n);
+                            let t = self.icon_texture(ctx, target.layer, &u);
+                            (u, t)
+                        })
+                        .collect();
+                    (*group, items)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let icons_dir = self.paths.icons_dir();
+        let mut new_icon: Option<Option<String>> = None;
+        let mut icon_error: Option<String> = None;
         let fmt = self.settings.coord_format;
         let snapshot = self.current_lookat();
         egui::Window::new(format!("Proprietà – {}", f.kind_name()))
@@ -783,6 +832,10 @@ impl GalileoApp {
                                     .changed();
                                 ui.end_row();
                             });
+                            ui.checkbox(
+                                &mut edit_vertices,
+                                "✏ Sposta con il mouse (trascina il segnaposto sul globo)",
+                            );
                         }
                         Some(Geometry::LineString(l)) => {
                             ui.horizontal(|ui| {
@@ -864,6 +917,29 @@ impl GalileoApp {
                     let kind = p.geometry.as_ref().map(|g| g.kind_name()).unwrap_or("");
                     egui::Grid::new("style").num_columns(2).show(ui, |ui| {
                         if kind == "Point" {
+                            ui.label("Icona");
+                            ui.horizontal(|ui| {
+                                match current_icon {
+                                    Some(t) => {
+                                        ui.add(egui::Image::new((t, egui::vec2(28.0, 28.0))));
+                                    }
+                                    None => {
+                                        let (r, _) = ui.allocate_exact_size(
+                                            egui::vec2(28.0, 28.0),
+                                            egui::Sense::hover(),
+                                        );
+                                        let c = rs.icon_color;
+                                        crate::app::draw_pin(
+                                            ui.painter(),
+                                            r.center_bottom(),
+                                            20.0,
+                                            Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a),
+                                        );
+                                    }
+                                }
+                                ui.toggle_value(&mut icon_picker, "Cambia icona…");
+                            });
+                            ui.end_row();
                             style_changed |= color_row(ui, "Colore icona", &mut rs.icon_color);
                             ui.label("Scala icona");
                             style_changed |= ui
@@ -895,6 +971,17 @@ impl GalileoApp {
                             }
                         }
                     });
+                    if is_point && icon_picker {
+                        icon_picker_ui(
+                            ui,
+                            &palette,
+                            rs.icon_href.as_deref(),
+                            &mut icon_url,
+                            &icons_dir,
+                            &mut new_icon,
+                            &mut icon_error,
+                        );
+                    }
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
@@ -921,7 +1008,27 @@ impl GalileoApp {
                     }
                 });
             });
+        if let Some(h) = new_icon {
+            // Standard icons are colored already: show them as in the picker.
+            if h.as_deref().is_some_and(|h| h.starts_with("http")) {
+                rs.icon_color = galileo_kml::Color::WHITE;
+            }
+            rs.icon_href = h;
+            style_changed = true;
+        }
+        if let Some(e) = icon_error {
+            self.notify(ctx, e, true);
+        }
         if style_changed {
+            let old_icon = f.common().styles.iter().find_map(|s| match s {
+                StyleSelector::Style(st) => st.icon.clone(),
+                _ => None,
+            });
+            let icon_extra = match &old_icon {
+                Some(o) if o.href == rs.icon_href => o.extra.clone(),
+                Some(o) => icons::icon_extra(&o.extra, rs.icon_href.as_deref()),
+                None => icons::icon_extra(&[], rs.icon_href.as_deref()),
+            };
             let st = Style {
                 id: None,
                 icon: Some(IconStyle {
@@ -929,7 +1036,7 @@ impl GalileoApp {
                     scale: Some(rs.icon_scale),
                     heading: (rs.icon_heading != 0.0).then_some(rs.icon_heading),
                     href: rs.icon_href.clone(),
-                    extra: Vec::new(),
+                    extra: icon_extra,
                 }),
                 label: Some(LabelStyle {
                     color: Some(rs.label_color),
@@ -957,6 +1064,8 @@ impl GalileoApp {
         }
         if let Some(d) = &mut self.props {
             d.edit_vertices = edit_vertices;
+            d.icon_picker = icon_picker;
+            d.icon_url = icon_url;
         }
         match close {
             Some(true) => {
@@ -1045,6 +1154,9 @@ impl GalileoApp {
                 if ui.button("Proprietà").clicked() {
                     action = Some(1);
                 }
+                if editable_on_globe(&f) && ui.button("✏ Modifica").clicked() {
+                    action = Some(3);
+                }
                 if ui.button("Salva come…").clicked() {
                     action = Some(2);
                 }
@@ -1054,6 +1166,7 @@ impl GalileoApp {
             Some(0) => self.fly_to_feature(ctx, &r),
             Some(1) => self.open_props(r.clone()),
             Some(2) => self.save_feature_as(ctx, &r),
+            Some(3) => self.edit_on_globe(r.clone()),
             _ => {}
         }
         if !open {
@@ -1384,6 +1497,10 @@ fn tree_node(
                 actions.push(TreeAction::Props(fref.clone()));
                 ui.close();
             }
+            if editable_on_globe(f) && ui.button("✏ Modifica sul globo").clicked() {
+                actions.push(TreeAction::EditOnGlobe(fref.clone()));
+                ui.close();
+            }
             if matches!(f, Feature::Container(_)) && ui.button("📁 Aggiungi cartella").clicked() {
                 actions.push(TreeAction::AddFolder(fref.clone()));
                 ui.close();
@@ -1447,3 +1564,102 @@ fn tree_node(
         }
     }
 }
+
+/// Grid of standard icons plus "default", "from file" and "from URL" choices.
+/// A choice is reported in `chosen` (`Some(None)` = built-in pin).
+fn icon_picker_ui(
+    ui: &mut egui::Ui,
+    palette: &[PaletteGroup],
+    current: Option<&str>,
+    url: &mut String,
+    icons_dir: &std::path::Path,
+    chosen: &mut Option<Option<String>>,
+    error: &mut Option<String>,
+) {
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        egui::ScrollArea::vertical()
+            .max_height(240.0)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for (group, items) in palette {
+                    ui.label(RichText::new(*group).small().weak());
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+                        for (href, tex) in items {
+                            let selected = current == Some(href.as_str());
+                            let name = href
+                                .rsplit('/')
+                                .next()
+                                .unwrap_or_default()
+                                .trim_end_matches(".png");
+                            let r = match tex {
+                                Some(t) => ui.add(
+                                    egui::Button::image(egui::Image::new((
+                                        *t,
+                                        egui::vec2(24.0, 24.0),
+                                    )))
+                                    .selected(selected),
+                                ),
+                                None => ui.add_sized([30.0, 30.0], egui::Button::new("…")),
+                            };
+                            if r.on_hover_text(name).clicked() {
+                                *chosen = Some(Some(href.clone()));
+                            }
+                        }
+                    });
+                }
+            });
+        ui.separator();
+        ui.horizontal(|ui| {
+            if ui
+                .button("📍 Predefinita")
+                .on_hover_text("Puntina disegnata da Galileo, senza immagine")
+                .clicked()
+            {
+                *chosen = Some(None);
+            }
+            if ui
+                .button("📂 Da file…")
+                .on_hover_text(
+                    "PNG, JPEG, GIF, BMP o WebP: viene copiata nella cartella delle icone e inclusa nei KMZ esportati",
+                )
+                .clicked()
+                && let Some(p) = rfd::FileDialog::new()
+                    .set_title("Scegli un'icona")
+                    .add_filter("Immagini", &["png", "jpg", "jpeg", "gif", "bmp", "webp"])
+                    .pick_file()
+            {
+                match icons::import_icon(icons_dir, &p) {
+                    Ok(h) => *chosen = Some(Some(h)),
+                    Err(e) => *error = Some(format!("Icona non valida: {e}")),
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("URL");
+            let resp = ui.add(
+                egui::TextEdit::singleline(url)
+                    .hint_text("https://…/icona.png")
+                    .desired_width(200.0),
+            );
+            let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if (ui.button("Usa").clicked() || enter) && !url.trim().is_empty() {
+                *chosen = Some(Some(url.trim().to_string()));
+            }
+        });
+    });
+}
+
+/// Placemarks whose position or vertices can be dragged on the globe.
+fn editable_on_globe(f: &Feature) -> bool {
+    matches!(
+        f,
+        Feature::Placemark(galileo_kml::Placemark {
+            geometry: Some(Geometry::Point(_) | Geometry::LineString(_) | Geometry::Polygon(_)),
+            ..
+        })
+    )
+}
+
+/// Icon group of the picker: title and `(href, texture if loaded)`.
+type PaletteGroup = (&'static str, Vec<(String, Option<egui::TextureId>)>);

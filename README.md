@@ -15,7 +15,7 @@ Piattaforma principale: **Windows** (DirectX 12 / Vulkan). Linux e macOS sono pr
 - **Cache su disco** dei tile con dimensione massima e pulizia LRU; caricamento multi-thread con priorità e cancellazione.
 - **KML/KMZ**: import (menu, drag & drop, riga di comando) ed export di qualsiasi luogo o cartella; round-trip senza perdite degli elementi non supportati (vedi [supporto KML](docs/KML_SUPPORT.md)).
 - **Luoghi**: "I miei luoghi" persistenti e luoghi temporanei, albero con visibilità, trascinamento, cartelle, menu contestuali, sposta su/giù.
-- **Disegno**: segnaposto, percorsi e poligoni; editor proprietà (nome, descrizione, coordinate, modalità altitudine, stile, vista) con modifica dei vertici sul globo.
+- **Disegno**: segnaposto, percorsi e poligoni; editor proprietà (nome, descrizione, coordinate, modalità altitudine, stile, vista). Segnaposto spostabili e vertici modificabili trascinandoli sul globo ("✏ Modifica sul globo"); icone scelte da una palette standard, da file o da URL.
 - **Righello**: linea, percorso, poligono con lunghezza, direzione, perimetro e area geodetici (WGS84).
 - **Ricerca**: luoghi e indirizzi (Nominatim/OSM) o coordinate (decimali, GMS).
 - **Altro**: griglia lat/lon adattiva, bussola, salva immagine, coordinate e quota sotto il cursore, unità metriche/imperiali, statistiche (F3).

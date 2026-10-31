@@ -22,8 +22,9 @@ use galileo_services::{Geocoder, Place};
 use galileo_tiles::{DiskCache, Http, LayerKind, TileLoader};
 use parking_lot::Mutex;
 
+use crate::icons;
 use crate::nav::{Navigator, pick_ground};
-use crate::overlays::{self, LayerGeometry, PickShape};
+use crate::overlays::{self, LayerGeometry, PickShape, PointMark};
 use crate::places::{FeatureRef, MY_PLACES, Places};
 use crate::resources::{ResourceLoader, resolve_href};
 use crate::settings::{Paths, Settings};
@@ -48,7 +49,11 @@ pub struct PropsDialog {
     pub target: FeatureRef,
     pub original: Feature,
     pub is_new: bool,
+    /// Drag vertices (or the placemark itself) on the globe.
     pub edit_vertices: bool,
+    pub icon_picker: bool,
+    /// Text of the "icon URL" field of the picker.
+    pub icon_url: String,
 }
 
 pub struct Message {
@@ -96,6 +101,8 @@ pub struct GalileoApp {
     last_terrain_rebuild: f64,
     grid_key: Option<(u32, i64, i64)>,
     drag_vertex: Option<usize>,
+    /// Offset from the pointer to the anchor of the dragged handle.
+    drag_offset: Vec2,
     pub new_source: galileo_tiles::TileSource,
     pub cache_size_mb: Arc<Mutex<Option<u64>>>,
     pub pending_move: Option<(FeatureRef, FeatureRef)>,
@@ -201,6 +208,7 @@ impl GalileoApp {
             last_terrain_rebuild: 0.0,
             grid_key: None,
             drag_vertex: None,
+            drag_offset: Vec2::ZERO,
             new_source: galileo_tiles::TileSource {
                 name: "La mia sorgente".into(),
                 ..Default::default()
@@ -311,7 +319,7 @@ impl GalileoApp {
     }
 
     pub fn save_feature_as(&mut self, ctx: &egui::Context, r: &FeatureRef) {
-        let Some(file) = self.places.export_file(r) else {
+        let Some(mut file) = self.places.export_file(r) else {
             return;
         };
         let name = self
@@ -345,6 +353,12 @@ impl GalileoApp {
         else {
             return;
         };
+        if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("kmz"))
+        {
+            icons::pack_local_icons(&mut file);
+        }
         match file.save(&path) {
             Ok(()) => {
                 if r.path.is_empty()
@@ -498,6 +512,8 @@ impl GalileoApp {
                 original: f,
                 is_new: true,
                 edit_vertices: false,
+                icon_picker: false,
+                icon_url: String::new(),
             });
             self.schedule_save(ctx);
         }
@@ -1001,9 +1017,10 @@ impl GalileoApp {
                     continue;
                 }
                 if let Some(s) = Self::to_screen(view, rect, ppp, pm.world) {
-                    let size = 16.0 * pm.style.icon_scale.max(0.3);
-                    let d = (s - Vec2::new(0.0, size * 0.5)).distance(pos);
-                    if d < size && best.as_ref().is_none_or(|b| d < b.0) {
+                    let r = icons::icon_rect(pm.style.icon_href.as_deref(), pm.style.icon_scale, s)
+                        .expand(3.0);
+                    let d = r.center().distance(pos);
+                    if r.contains(pos) && best.as_ref().is_none_or(|b| d < b.0) {
                         best = Some((d, pm.fref.clone()));
                     }
                 }
@@ -1097,7 +1114,7 @@ impl GalileoApp {
         });
     }
 
-    fn icon_texture(
+    pub fn icon_texture(
         &mut self,
         ctx: &egui::Context,
         layer: u64,
@@ -1215,7 +1232,7 @@ impl GalileoApp {
             }
         }
         for it in &items {
-            let size = 32.0 * it.scale.clamp(0.2, 4.0) * 0.75;
+            let size = icons::icon_size(it.scale);
             let tex = it
                 .href
                 .as_ref()
@@ -1229,18 +1246,9 @@ impl GalileoApp {
             }
             match tex {
                 Some(t) => {
-                    let pushpin = it.href.as_deref().is_some_and(|h| h.contains("pushpin"));
-                    let r = if pushpin {
-                        Rect::from_min_size(
-                            it.pos - Vec2::new(size * 0.31, size * 0.97),
-                            Vec2::splat(size),
-                        )
-                    } else {
-                        Rect::from_center_size(it.pos, Vec2::splat(size))
-                    };
                     painter.image(
                         t,
-                        r,
+                        icons::icon_rect(it.href.as_deref(), it.scale, it.pos),
                         Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
                         it.color,
                     );
@@ -1296,6 +1304,71 @@ impl GalileoApp {
             .map(|p| p.target.clone())
     }
 
+    /// Rendered marker of a placemark, if it is a visible point.
+    fn point_mark(&self, r: &FeatureRef) -> Option<&PointMark> {
+        self.renders
+            .get(&r.layer)?
+            .geom
+            .points
+            .iter()
+            .find(|p| p.fref == *r)
+    }
+
+    /// Screen positions of the edit handles; a point also gets its icon as grab area.
+    fn edit_handles(
+        &self,
+        target: &FeatureRef,
+        rect: Rect,
+        view: &ViewState,
+        ppp: f32,
+    ) -> Vec<(Pos2, Option<Rect>)> {
+        let Some(mut f) = self.places.get(target).cloned() else {
+            return Vec::new();
+        };
+        if let Feature::Placemark(Placemark {
+            geometry: Some(Geometry::Point(_)),
+            ..
+        }) = &f
+            && let Some(pm) = self.point_mark(target)
+        {
+            if Self::occluded(view, pm.world) {
+                return Vec::new();
+            }
+            return Self::to_screen(view, rect, ppp, pm.world)
+                .map(|s| {
+                    let icon =
+                        icons::icon_rect(pm.style.icon_href.as_deref(), pm.style.icon_scale, s);
+                    (s, Some(icon.expand(4.0)))
+                })
+                .into_iter()
+                .collect();
+        }
+        Self::editable_coords(&mut f)
+            .into_iter()
+            .filter_map(|c| {
+                let w = lla_to_ecef(
+                    c.lat,
+                    c.lon,
+                    self.globe.height_at(LatLon::new(c.lat, c.lon)),
+                );
+                Self::to_screen(view, rect, ppp, w).map(|s| (s, None))
+            })
+            .collect()
+    }
+
+    /// Index of the handle under `pos` and the offset from `pos` to the handle anchor.
+    fn handle_at(handles: &[(Pos2, Option<Rect>)], pos: Pos2) -> Option<(usize, Vec2)> {
+        let mut best: Option<(f32, usize)> = None;
+        for (i, (s, area)) in handles.iter().enumerate() {
+            let d = s.distance(pos);
+            let hit = d < 10.0 || area.is_some_and(|a| a.contains(pos));
+            if hit && best.is_none_or(|(bd, _)| d < bd) {
+                best = Some((d, i));
+            }
+        }
+        best.map(|(_, i)| (i, handles[i].0 - pos))
+    }
+
     fn paint_vertex_handles(
         &self,
         painter: &egui::Painter,
@@ -1306,29 +1379,32 @@ impl GalileoApp {
         let Some(t) = self.editing_target() else {
             return;
         };
-        let Some(mut f) = self.places.get(&t).cloned() else {
-            return;
-        };
-        for (i, c) in Self::editable_coords(&mut f).into_iter().enumerate() {
-            let w = lla_to_ecef(
-                c.lat,
-                c.lon,
-                self.globe.height_at(LatLon::new(c.lat, c.lon)),
-            );
-            if let Some(s) = Self::to_screen(view, rect, ppp, w) {
-                let active = self.drag_vertex == Some(i);
-                painter.rect_filled(
-                    Rect::from_center_size(s, Vec2::splat(if active { 11.0 } else { 9.0 })),
-                    2.0,
-                    Color32::WHITE,
-                );
+        let blue = Color32::from_rgb(0, 120, 255);
+        for (i, (s, area)) in self
+            .edit_handles(&t, rect, view, ppp)
+            .into_iter()
+            .enumerate()
+        {
+            let active = self.drag_vertex == Some(i);
+            if let Some(a) = area {
                 painter.rect_stroke(
-                    Rect::from_center_size(s, Vec2::splat(9.0)),
-                    2.0,
-                    Stroke::new(1.5, Color32::from_rgb(0, 120, 255)),
-                    egui::StrokeKind::Middle,
+                    a,
+                    4.0,
+                    Stroke::new(if active { 2.5 } else { 1.5 }, blue),
+                    egui::StrokeKind::Outside,
                 );
             }
+            painter.rect_filled(
+                Rect::from_center_size(s, Vec2::splat(if active { 11.0 } else { 9.0 })),
+                2.0,
+                Color32::WHITE,
+            );
+            painter.rect_stroke(
+                Rect::from_center_size(s, Vec2::splat(9.0)),
+                2.0,
+                Stroke::new(1.5, blue),
+                egui::StrokeKind::Middle,
+            );
         }
     }
 
@@ -1343,25 +1419,23 @@ impl GalileoApp {
             self.drag_vertex = None;
             return false;
         };
-        if response.drag_started_by(egui::PointerButton::Primary)
-            && let Some(pos) = response.interact_pointer_pos()
-            && let Some(mut f) = self.places.get(&target).cloned()
+        let handles = self.edit_handles(&target, rect, view, ppp);
+        if self.drag_vertex.is_none()
+            && let Some(p) = response.hover_pos()
+            && Self::handle_at(&handles, p).is_some()
         {
-            let mut best = None;
-            for (i, c) in Self::editable_coords(&mut f).into_iter().enumerate() {
-                let w = lla_to_ecef(
-                    c.lat,
-                    c.lon,
-                    self.globe.height_at(LatLon::new(c.lat, c.lon)),
-                );
-                if let Some(s) = Self::to_screen(view, rect, ppp, w) {
-                    let d = s.distance(pos);
-                    if d < 10.0 && best.is_none_or(|(bd, _)| d < bd) {
-                        best = Some((d, i));
-                    }
+            response.ctx.set_cursor_icon(egui::CursorIcon::Grab);
+        }
+        if response.drag_started_by(egui::PointerButton::Primary)
+            && let Some(origin) = response.ctx.input(|i| i.pointer.press_origin())
+        {
+            match Self::handle_at(&handles, origin) {
+                Some((i, offset)) => {
+                    self.drag_vertex = Some(i);
+                    self.drag_offset = offset;
                 }
+                None => self.drag_vertex = None,
             }
-            self.drag_vertex = best.map(|b| b.1);
         }
         if response.drag_stopped() {
             self.drag_vertex = None;
@@ -1370,7 +1444,9 @@ impl GalileoApp {
         let Some(idx) = self.drag_vertex else {
             return false;
         };
+        response.ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
         if let Some(pos) = response.interact_pointer_pos() {
+            let pos = pos + self.drag_offset;
             let h = |q: LatLon| self.globe.height_at(q);
             let hit = pick_ground(
                 view,

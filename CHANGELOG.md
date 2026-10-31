@@ -4,6 +4,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Aggiunto
+- Spostamento dei segnaposto con il mouse: in Proprietà spunta "Sposta con il mouse" (oppure "✏ Modifica sul globo" dal menu contestuale o dal balloon), poi trascina l'icona sul globo. Lo stesso comando attiva la modifica dei vertici di percorsi e poligoni.
+- Selettore di icone per i segnaposto: oltre 90 icone standard (puntine, segnalini colorati, numeri e lettere, forme, luoghi, trasporti, natura), icona da file (copiata in `%APPDATA%\Galileo\data\icons` e inclusa nei KMZ esportati), icona da URL o puntina predefinita.
+- `hotSpot` scritto per puntine e segnalini, così gli altri visualizzatori le ancorano come Galileo.
+
+### Modificato
+- Le maniglie di modifica si agganciano dal punto in cui inizia il trascinamento, mantengono l'offset del mouse e mostrano il cursore a mano.
+- Il clic sulle icone usa la loro area reale (puntine e segnalini ancorati sulla punta).
+
+### Corretto
+- La modifica dello stile non cancella più gli elementi extra di `IconStyle` (per esempio `hotSpot`).
+
 ## [0.1.0] - 2026-10-30
 
 Prima release.
