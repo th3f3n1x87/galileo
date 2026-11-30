@@ -3,7 +3,7 @@
 Leggi prima `docs/HANDOFF.md` (stato, regole, prossimi passi) e `docs/ARCHITECTURE.md`.
 
 ## Regole
-- Il nome del progetto è **Galileo** (non Geora/Gaia, non "Galileo Earth"). Repo: `th3f3n1x87/galileo` (privato).
+- Il nome del progetto è **Galileo** (non Geora/Gaia, non "Galileo Earth"). Repo: `th3f3n1x87/galileo` (pubblico, GPL-3.0-or-later).
 - Test e build **solo in locale**. Non aggiungere trigger automatici ai workflow GitHub Actions (solo `workflow_dispatch`) e non lanciarli se l'utente non lo chiede esplicitamente ("facciamo test con rilascio").
 - Release: `pwsh scripts/release.ps1 -Version X.Y.Z`, poi aggiorna CHANGELOG e HANDOFF.
 - UI in italiano; codice, commenti e messaggi di commit in inglese (Conventional Commits).

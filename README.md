@@ -86,4 +86,8 @@ Le tile di Google Earth non vengono usate: i loro termini non ne consentono l'us
 
 ## Licenza
 
-Software proprietario, tutti i diritti riservati. Vedi [LICENSE](LICENSE).
+Copyright © 2026 th3f3n1x87.
+
+Galileo è software libero: puoi ridistribuirlo e/o modificarlo secondo i termini della GNU General Public License, versione 3 o (a tua scelta) qualsiasi versione successiva, come pubblicata dalla Free Software Foundation. È distribuito senza alcuna garanzia. Vedi [LICENSE](LICENSE).
+
+Le immagini e i dati altimetrici restano dei rispettivi proprietari e sono soggetti ai loro termini d'uso (vedi sopra).

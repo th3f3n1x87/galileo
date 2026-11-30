@@ -10,9 +10,9 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
-license = "LicenseRef-Proprietary"
+license = "GPL-3.0-or-later"
 authors = ["th3f3n1x87"]
 repository = "https://github.com/th3f3n1x87/galileo"
 rust-version = "1.88"

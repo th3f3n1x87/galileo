@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-30
+
+### Licenza
+- Galileo è ora software libero con licenza **GNU GPL v3 o successiva** (`GPL-3.0-or-later`) e il repository è pubblico.
+
 ### Aggiunto
 - **Esplorazione a terra con l'omino** (come il Pegman di Google Earth): trascina l'omino (sotto i controlli di navigazione) sul globo, oppure cliccalo, per scendere al suolo con una discesa animata. Muoviti con W A S D o le frecce, guardati intorno trascinando, Shift per correre, Ctrl per andare piano, Q/E per abbassarti o alzarti (da 0,5 m a 3 km), doppio clic per andare in un punto, rotella per lo zoom ottico, Esc per tornare alla vista dall'alto. La quota segue il terreno.
 - Spostamento dei segnaposto con il mouse: in Proprietà spunta "Sposta con il mouse" (oppure "✏ Modifica sul globo" dal menu contestuale o dal balloon), poi trascina l'icona sul globo. Lo stesso comando attiva la modifica dei vertici di percorsi e poligoni.
@@ -41,5 +46,6 @@ Prima release.
 - Griglia lat/lon, bussola, salva immagine, barra di stato con coordinate e quota, statistiche F3.
 - Workflow GitHub Actions solo manuali e script di release locale.
 
-[Unreleased]: https://github.com/th3f3n1x87/galileo/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/th3f3n1x87/galileo/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/th3f3n1x87/galileo/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/th3f3n1x87/galileo/releases/tag/v0.1.0
