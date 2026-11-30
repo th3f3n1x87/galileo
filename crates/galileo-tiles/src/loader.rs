@@ -74,7 +74,7 @@ impl Http {
             .user_agent(concat!(
                 "Galileo/",
                 env!("CARGO_PKG_VERSION"),
-                " (desktop virtual globe)"
+                " (desktop virtual globe; +https://github.com/th3f3n1x87/galileo)"
             ))
             .max_idle_connections_per_host(8)
             .build();

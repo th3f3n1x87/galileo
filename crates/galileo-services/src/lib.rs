@@ -61,7 +61,7 @@ impl Geocoder {
             .user_agent(concat!(
                 "Galileo/",
                 env!("CARGO_PKG_VERSION"),
-                " (desktop virtual globe)"
+                " (desktop virtual globe; +https://github.com/th3f3n1x87/galileo)"
             ))
             .build();
         Self {
