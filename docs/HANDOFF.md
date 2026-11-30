@@ -2,11 +2,23 @@
 
 Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa fare dopo.
 
+## Stato al 2026-11-30 — v0.1.1, repo pubblico
+
+- Repo **pubblico** `th3f3n1x87/galileo`, licenza **GPL-3.0-or-later** (prima era proprietaria). Cartella: `E:\dev\Galileo` (rinomina già fatta).
+- Release v0.1.1: https://github.com/th3f3n1x87/galileo/releases/tag/v0.1.1 (zip Windows x64 + sha256, build locale). Contiene tutto il lavoro post-0.1.0 descritto sotto.
+- CI manuale su tutte le piattaforme (run 46478378457): **verde su Windows, Ubuntu e macOS**. È la prima volta che Linux e macOS compilano e passano i test.
+- README riscritto per il pubblico, aggiunto `SECURITY.md`. About del repo: descrizione in italiano e topic.
+- User-Agent HTTP con l'URL del repo (richiesto dalla policy di Nominatim).
+- Restrizioni del repo:
+  - ruleset `protect-main` (niente force-push né cancellazione di main) e `protect-release-tags` (tag `v*` non modificabili né cancellabili); gli admin possono fare bypass;
+  - Actions limitate a quelle di GitHub più `dtolnay/rust-toolchain` e `Swatinem/rust-cache`; `GITHUB_TOKEN` in sola lettura di default; approvazione richiesta per i workflow dei contributori esterni;
+  - secret scanning con push protection, avvisi e fix automatici di Dependabot, segnalazione privata delle vulnerabilità;
+  - wiki, projects e discussions disattivati; merge solo squash, con cancellazione del branch dopo il merge.
+- Nota: con il repo pubblico i minuti di Actions sui runner standard sono gratuiti, ma la regola resta: CI solo manuale e su richiesta.
+
 ## Stato al 2026-10-30 — v0.1.0
 
-- Repo privato: `th3f3n1x87/galileo` (branch `main`, tag `v0.1.0`).
 - Nome definitivo del progetto: **Galileo** (in precedenza Geora, poi Gaia: non riusare quei nomi).
-- Cartella di lavoro: `E:\dev\Galileo`. Fino alla rinomina manuale è ancora `E:\dev\Geora`, perché durante la sessione era bloccata: chiudere Claude Code ed eseguire `Rename-Item E:\dev\Geora Galileo`. Il remote git non cambia.
 - Release v0.1.0: https://github.com/th3f3n1x87/galileo/releases/tag/v0.1.0 (zip Windows x64 + sha256, build locale, nessuna CI usata).
 - Piattaforma: Windows 11, Rust 1.99, wgpu 30 (via eframe 0.37), egui 0.37.
 
@@ -23,11 +35,10 @@ Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa
 - La ricostruzione degli overlay KML quando arriva nuovo terreno rifà tutto il layer (throttling 1 s): con file molto grandi (>100k vertici) può rallentare.
 - Linee "clampToGround" con terreno molto ripido possono intersecare il suolo: non c'è vero draping, solo densificazione e bias di profondità.
 - Le calotte polari (>85.05°) sono colori piatti.
-- Linux e macOS non sono mai stati compilati.
 
-## Sessione 2026-10-31 (non rilasciata, su `main`, ultimo commit funzionale `dfd0c6a`)
+## Sessione 2026-10-31 (rilasciata in v0.1.1)
 
-In sintesi, dopo v0.1.0 sono stati aggiunti: segnaposto trascinabili, selettore di icone, poligoni al suolo con stencil volume e opacità, zoom fluido con fade-in delle tile, profilo altimetrico, cerchio nel righello, esplorazione a terra con l'omino e LOD a priorità. Tutto è nel CHANGELOG alla voce `[Unreleased]`: alla prossima release diventerà la v0.2.0 (oppure v0.1.1, a scelta dell'utente).
+In sintesi, dopo v0.1.0 sono stati aggiunti: segnaposto trascinabili, selettore di icone, poligoni al suolo con stencil volume e opacità, zoom fluido con fade-in delle tile, profilo altimetrico, cerchio nel righello, esplorazione a terra con l'omino e LOD a priorità. Tutto è nel CHANGELOG alla voce `[0.1.1]`.
 
 Dettaglio delle richieste dell'utente:
 Richieste dell'utente dopo la prova dei segnaposto:
@@ -52,13 +63,13 @@ Seconda tornata di richieste (stessa sessione):
 - UI in italiano, codice e commenti in inglese, Conventional Commits.
 
 ## Prossimi passi consigliati (in ordine)
-1. Raccogliere il riscontro dell'utente sulle funzioni nuove, non provate a mano: omino (trascinamento, discesa, WASD, uscita), trascinamento dei segnaposto, selettore di icone, cerchio, profilo (hover e selezione), fluidità dello zoom. Poi la release (`scripts/release.ps1`), quando l'utente la chiede.
+1. Raccogliere il riscontro dell'utente sulle funzioni nuove, non provate a mano: omino (trascinamento, discesa, WASD, uscita), trascinamento dei segnaposto, selettore di icone, cerchio, profilo (hover e selezione), fluidità dello zoom. 
 2. Proposte in sospeso per l'utente: foto a livello strada con Mapillary (serve un token gratuito), percorso e poligono 3D nel righello, tour, slider temporale, import GPX/CSV.
 3. Prova manuale guidata: disegno, salvataggio KMZ e riapertura, drag & drop nell'albero, screenshot da menu.
 4. Icona nell'eseguibile (`winresource` + `assets/galileo.ico`) e associazione dei file .kml/.kmz.
 5. Slider temporale (TimeSpan/TimeStamp) e NetworkLink con refresh (vedi ROADMAP).
 6. Generazione delle mesh terreno su thread worker e ricostruzione incrementale degli overlay.
-7. Build Linux e macOS (`gh workflow run ci.yml -f all_platforms=true`, solo su richiesta).
+7. Pacchetti Linux e macOS nelle release: la CI compila già, va esteso `release.yml` (solo su richiesta).
 
 ## Comandi utili
 ```powershell
