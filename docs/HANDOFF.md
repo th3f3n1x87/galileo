@@ -4,7 +4,7 @@ Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa
 
 ## Sessione 2026-12-02
 
-- Rimosso ogni riferimento alla vecchia organizzazione, anche dalla storia git (riscritta con `git filter-repo`, force-push di `main` e dei tag `v0.1.0`/`v0.1.1`). L'autore è `th3f3n1x87`. Backup della storia precedente: `E:\dev\Galileo-backup-2026-12-02.bundle`.
+- Rimosso ogni riferimento alla vecchia organizzazione, anche dalla storia git (riscritta con `git filter-repo`, force-push di `main` e dei tag `v0.1.0`/`v0.1.1`). L'autore è `th3f3n1x87`. Anche le email di commit e tag sono state riscritte con l'indirizzo noreply `15888700+th3f3n1x87@users.noreply.github.com`, che ora è anche lo `user.email` globale di git. Backup della storia già pulita: `E:\dev\Galileo-backup-2026-12-02-clean.bundle`. Cancellata l'esecuzione della CI legata ai vecchi commit.
 - Cartelle dati: `%APPDATA%\Galileo` (config, data) e `%LOCALAPPDATA%\Galileo` (cache). È la stessa cartella dove eframe salva `data\app.ron`. I dati dell'utente sono stati spostati a mano: non c'è codice di migrazione.
 - Gli zip delle release v0.1.0 e v0.1.1 sono stati ricompilati dai tag riscritti e ricaricati.
 - La finestra Informazioni mostra la licenza GPL e il link al repo (non rilasciato).
