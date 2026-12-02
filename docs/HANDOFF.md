@@ -2,6 +2,14 @@
 
 Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa fare dopo.
 
+## Sessione 2026-12-02
+
+- Rimosso ogni riferimento alla vecchia organizzazione, anche dalla storia git (riscritta con `git filter-repo`, force-push di `main` e dei tag `v0.1.0`/`v0.1.1`). L'autore è `th3f3n1x87`. Backup della storia precedente: `E:\dev\Galileo-backup-2026-12-02.bundle`.
+- Cartelle dati: `%APPDATA%\Galileo` (config, data) e `%LOCALAPPDATA%\Galileo` (cache). È la stessa cartella dove eframe salva `data\app.ron`. I dati dell'utente sono stati spostati a mano: non c'è codice di migrazione.
+- Gli zip delle release v0.1.0 e v0.1.1 sono stati ricompilati dai tag riscritti e ricaricati.
+- La finestra Informazioni mostra la licenza GPL e il link al repo (non rilasciato).
+- Avviso non bloccante di cargo: la dipendenza `lru` di `galileo-tiles` risulta inutilizzata.
+
 ## Stato al 2026-11-30 — v0.1.1, repo pubblico
 
 - Repo **pubblico** `th3f3n1x87/galileo`, licenza **GPL-3.0-or-later** (prima era proprietaria). Cartella: `E:\dev\Galileo` (rinomina già fatta).

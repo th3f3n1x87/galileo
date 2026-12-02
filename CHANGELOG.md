@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+### Modificato
+- La finestra Informazioni mostra la licenza GPL e il link al repository.
+
 ## [0.1.1] - 2026-11-30
 
 ### Licenza
