@@ -5,6 +5,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ## [Unreleased]
 
 ### Modificato
+- **Dati portabili**: impostazioni (con le chiavi API), I miei luoghi, icone, cache e stato della finestra sono in `galileo-data` accanto all'eseguibile (nella radice del repository con `cargo run`), esclusa da git. `GALILEO_HOME` sceglie un'altra cartella. Se la cartella non è scrivibile si usano le cartelle di sistema. Al primo avvio vengono importati i dati della v0.1.x.
 - La finestra Informazioni mostra la licenza GPL e il link al repository.
 
 ## [0.1.1] - 2026-11-30
@@ -15,7 +16,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/). Versioni: [Se
 ### Aggiunto
 - **Esplorazione a terra con l'omino** (come il Pegman di Google Earth): trascina l'omino (sotto i controlli di navigazione) sul globo, oppure cliccalo, per scendere al suolo con una discesa animata. Muoviti con W A S D o le frecce, guardati intorno trascinando, Shift per correre, Ctrl per andare piano, Q/E per abbassarti o alzarti (da 0,5 m a 3 km), doppio clic per andare in un punto, rotella per lo zoom ottico, Esc per tornare alla vista dall'alto. La quota segue il terreno.
 - Spostamento dei segnaposto con il mouse: in Proprietà spunta "Sposta con il mouse" (oppure "✏ Modifica sul globo" dal menu contestuale o dal balloon), poi trascina l'icona sul globo. Lo stesso comando attiva la modifica dei vertici di percorsi e poligoni.
-- Selettore di icone per i segnaposto: oltre 90 icone standard (puntine, segnalini colorati, numeri e lettere, forme, luoghi, trasporti, natura), icona da file (copiata in `%APPDATA%\Galileo\data\icons` e inclusa nei KMZ esportati), icona da URL o puntina predefinita.
+- Selettore di icone per i segnaposto: oltre 90 icone standard (puntine, segnalini colorati, numeri e lettere, forme, luoghi, trasporti, natura), icona da file (copiata nella cartella delle icone dei dati utente e inclusa nei KMZ esportati), icona da URL o puntina predefinita.
 - `hotSpot` scritto per puntine e segnalini, così gli altri visualizzatori le ancorano come Galileo.
 - Profilo altimetrico dei percorsi, come in Google Earth: pannello in basso con grafico, quota min/media/max, dislivello positivo e negativo, pendenza massima e media. Passando il mouse sul grafico il punto viene indicato sul globo; trascinando si seleziona un tratto e se ne vedono le statistiche. Si apre dal menu contestuale, dal balloon, da Proprietà e dal righello. Il terreno viene scaricato apposta (AWS Terrain Tiles) alla risoluzione adatta alla lunghezza, indipendentemente dalla vista.
 - Righello: modalità **Cerchio** con raggio, circonferenza e area geodetici, salvabile come poligono.

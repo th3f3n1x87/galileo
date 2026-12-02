@@ -80,6 +80,15 @@ fn main() -> eframe::Result<()> {
         )
         .init();
     let open: Vec<std::path::PathBuf> = std::env::args_os().skip(1).map(Into::into).collect();
+    let paths = settings::Paths::detect();
+    tracing::info!(
+        "data folder: {}",
+        paths
+            .config_dir
+            .parent()
+            .unwrap_or(&paths.config_dir)
+            .display()
+    );
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Galileo")
@@ -90,11 +99,12 @@ fn main() -> eframe::Result<()> {
             .with_icon(icon()),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: wgpu_options(),
+        persistence_path: Some(paths.window_state_file()),
         ..Default::default()
     };
     eframe::run_native(
         "Galileo",
         options,
-        Box::new(move |cc| Ok(Box::new(app::GalileoApp::new(cc, open)))),
+        Box::new(move |cc| Ok(Box::new(app::GalileoApp::new(cc, paths, open)))),
     )
 }

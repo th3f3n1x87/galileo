@@ -129,8 +129,7 @@ fn globe_config(s: &Settings) -> GlobeConfig {
 }
 
 impl GalileoApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, open: Vec<PathBuf>) -> Self {
-        let paths = Paths::detect();
+    pub fn new(cc: &eframe::CreationContext<'_>, paths: Paths, open: Vec<PathBuf>) -> Self {
         let settings = Settings::load(&paths);
         let rs = cc
             .wgpu_render_state

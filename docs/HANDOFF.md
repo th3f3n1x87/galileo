@@ -8,7 +8,8 @@ Documento da aggiornare **a fine di ogni sessione**: cosa c'è, cosa manca, cosa
 - Cartelle dati: `%APPDATA%\Galileo` (config, data) e `%LOCALAPPDATA%\Galileo` (cache). È la stessa cartella dove eframe salva `data\app.ron`. I dati dell'utente sono stati spostati a mano: non c'è codice di migrazione.
 - Gli zip delle release v0.1.0 e v0.1.1 sono stati ricompilati dai tag riscritti e ricaricati.
 - La finestra Informazioni mostra la licenza GPL e il link al repo (non rilasciato).
-- Avviso non bloccante di cargo: la dipendenza `lru` di `galileo-tiles` risulta inutilizzata.
+- Avviso non bloccante di cargo: la dipendenza `lru` di `galileo-render` risulta inutilizzata.
+- **Dati portabili** (`Paths::detect` in `app/galileo/src/settings.rs`): tutto va in `galileo-data/` accanto all'exe. Con `cargo run` è nella radice del workspace (`E:\dev\Galileo\galileo-data`), riconosciuta risalendo da `target/`. Override con `GALILEO_HOME`. Se la cartella non è scrivibile si usano le cartelle di sistema. Al primo avvio vengono importati settings, myplaces e icone della v0.1.x (copiati, non spostati, cache esclusa). `galileo-data/` e i file di credenziali sono in `.gitignore`. Verificato con un autoshot: luoghi e ultima vista caricati dalla nuova cartella.
 
 ## Stato al 2026-11-30 — v0.1.1, repo pubblico
 

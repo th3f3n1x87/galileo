@@ -12,7 +12,7 @@ Leggi prima `docs/HANDOFF.md` (stato, regole, prossimi passi) e `docs/ARCHITECTU
 ## Comandi
 - `cargo test --workspace` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo fmt --all`
 - `cargo run --release -p galileo [file.kmz]`
-- Verifica visiva senza interazione: `GALILEO_VIEW="lat,lon,range,tilt,heading"` + `GALILEO_AUTOSHOT="out.png;secondi"`; `GALILEO_PROFILE=1` apre il profilo altimetrico della prima linea del file passato; `GALILEO_WALK="lat,lon[,heading,pitch]"` parte in esplorazione a terra.
+- Verifica visiva senza interazione: `GALILEO_VIEW="lat,lon,range,tilt,heading"` + `GALILEO_AUTOSHOT="out.png;secondi"`; `GALILEO_PROFILE=1` apre il profilo altimetrico della prima linea del file passato; `GALILEO_WALK="lat,lon[,heading,pitch]"` parte in esplorazione a terra; `GALILEO_HOME` cambia la cartella dati (default `galileo-data/`, ignorata da git).
 
 ## API delle dipendenze (versioni recenti, diverse dagli esempi comuni)
 - egui 0.37: `App::ui(&mut self, ui, frame)`, `egui::Panel::left/top/bottom(..).show(ui, ..)`, `MenuBar::new().ui`, `ui.close()`, `Id::unique`.

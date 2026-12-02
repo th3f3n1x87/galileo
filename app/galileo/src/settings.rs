@@ -1,6 +1,11 @@
-//! Persistent user settings (TOML in the platform config directory).
+//! Persistent user settings and the location of every file Galileo writes.
+//!
+//! All user data lives in one local folder, `galileo-data/`, next to the executable
+//! (portable layout). When running from a Cargo build the folder is placed at the
+//! workspace root instead of inside `target/`. The folder is git-ignored: it holds
+//! API keys and personal places.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use galileo_core::OrbitCamera;
 use galileo_core::coords::{CoordFormat, Units};
@@ -14,25 +19,85 @@ pub struct Paths {
     pub cache_dir: PathBuf,
 }
 
+/// Name of the local data folder.
+pub const DATA_DIR_NAME: &str = "galileo-data";
+
 impl Paths {
+    /// Local data folder next to the executable. `GALILEO_HOME` overrides it; if the
+    /// folder cannot be written (e.g. a read-only install location) the per-user
+    /// system folders are used as a fallback.
     pub fn detect() -> Self {
-        match directories::ProjectDirs::from("", "", "Galileo") {
-            Some(p) => Self {
-                config_dir: p.config_dir().to_path_buf(),
-                data_dir: p.data_dir().to_path_buf(),
-                cache_dir: p.cache_dir().to_path_buf(),
-            },
+        let base = std::env::var_os("GALILEO_HOME")
+            .map(PathBuf::from)
+            .or_else(|| {
+                let exe = std::env::current_exe().ok()?;
+                Some(local_base(exe.parent()?))
+            });
+        let local = base.filter(|b| is_writable(b)).map(|b| Self::under(&b));
+        match local {
+            Some(paths) => {
+                if let Some(legacy) = Self::system() {
+                    paths.import_legacy(&legacy);
+                }
+                paths
+            }
             None => {
-                let base = std::env::current_dir()
-                    .unwrap_or_default()
-                    .join("galileo-data");
-                Self {
-                    config_dir: base.clone(),
-                    data_dir: base.clone(),
-                    cache_dir: base.join("cache"),
+                tracing::warn!("local data folder not writable, using the user profile");
+                Self::system().unwrap_or_else(|| Self::under(Path::new(DATA_DIR_NAME)))
+            }
+        }
+    }
+
+    /// Layout inside a single base folder.
+    pub fn under(base: &Path) -> Self {
+        Self {
+            config_dir: base.join("config"),
+            data_dir: base.join("data"),
+            cache_dir: base.join("cache"),
+        }
+    }
+
+    /// Per-user system folders (`%APPDATA%\Galileo`, `~/.config/galileo`, ...), used by
+    /// v0.1.x and as a fallback.
+    fn system() -> Option<Self> {
+        directories::ProjectDirs::from("", "", "Galileo").map(|p| Self {
+            config_dir: p.config_dir().to_path_buf(),
+            data_dir: p.data_dir().to_path_buf(),
+            cache_dir: p.cache_dir().to_path_buf(),
+        })
+    }
+
+    /// One-time copy of settings and places from the system folders used by v0.1.x.
+    /// Only runs when the local folder has no settings yet; the old files are left
+    /// in place and the tile cache is not copied (it is rebuilt on demand).
+    fn import_legacy(&self, legacy: &Paths) {
+        if self.settings_file().exists() || !legacy.settings_file().exists() {
+            return;
+        }
+        let copies = [
+            (legacy.settings_file(), self.settings_file()),
+            (legacy.my_places_file(), self.my_places_file()),
+        ];
+        for (from, to) in copies {
+            if from.exists() {
+                if let Some(dir) = to.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                if let Err(e) = std::fs::copy(&from, &to) {
+                    tracing::warn!("cannot import {}: {e}", from.display());
                 }
             }
         }
+        copy_dir(&legacy.icons_dir(), &self.icons_dir());
+        tracing::info!(
+            "imported settings and places from {}",
+            legacy.config_dir.display()
+        );
+    }
+
+    /// eframe window state (`app.ron`).
+    pub fn window_state_file(&self) -> PathBuf {
+        self.config_dir.join("app.ron")
     }
 
     pub fn settings_file(&self) -> PathBuf {
@@ -50,6 +115,44 @@ impl Paths {
 
     pub fn tile_cache_dir(&self) -> PathBuf {
         self.cache_dir.join("tiles")
+    }
+}
+
+/// Base data folder for an executable living in `exe_dir`. A Cargo build output
+/// (`<workspace>/target/<profile>[/<triple>]`) maps to the workspace root, so
+/// `cargo run` and the released binary behave the same way.
+fn local_base(exe_dir: &Path) -> PathBuf {
+    let workspace = exe_dir
+        .ancestors()
+        .take(4)
+        .find(|a| a.file_name().is_some_and(|n| n == "target"))
+        .and_then(Path::parent)
+        .filter(|root| root.join("Cargo.toml").is_file());
+    workspace.unwrap_or(exe_dir).join(DATA_DIR_NAME)
+}
+
+fn is_writable(dir: &Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".write-test");
+    let ok = std::fs::write(&probe, b"").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    let Ok(entries) = std::fs::read_dir(from) else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(to);
+    for e in entries.flatten() {
+        let target = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_dir(&e.path(), &target);
+        } else if !target.exists() {
+            let _ = std::fs::copy(e.path(), target);
+        }
     }
 }
 
@@ -158,5 +261,55 @@ impl Settings {
         self.recent_files.retain(|r| r != &p);
         self.recent_files.insert(0, p);
         self.recent_files.truncate(10);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_folder_next_to_installed_exe() {
+        let dir = std::env::temp_dir().join("galileo-paths-test/app");
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(local_base(&dir), dir.join(DATA_DIR_NAME));
+    }
+
+    #[test]
+    fn cargo_build_uses_workspace_root() {
+        let root = std::env::temp_dir().join("galileo-paths-test/ws");
+        let exe_dir = root.join("target").join("release");
+        std::fs::create_dir_all(&exe_dir).unwrap();
+        std::fs::write(root.join("Cargo.toml"), "").unwrap();
+        assert_eq!(local_base(&exe_dir), root.join(DATA_DIR_NAME));
+        let cross = root.join("target/x86_64-pc-windows-msvc/release");
+        assert_eq!(local_base(&cross), root.join(DATA_DIR_NAME));
+    }
+
+    #[test]
+    fn layout_and_legacy_import() {
+        let base = std::env::temp_dir().join("galileo-paths-test/import");
+        let _ = std::fs::remove_dir_all(&base);
+        let legacy = Paths::under(&base.join("old"));
+        std::fs::create_dir_all(legacy.icons_dir()).unwrap();
+        std::fs::create_dir_all(&legacy.config_dir).unwrap();
+        std::fs::write(legacy.settings_file(), "units = \"Metric\"").unwrap();
+        std::fs::write(legacy.my_places_file(), "<kml/>").unwrap();
+        std::fs::write(legacy.icons_dir().join("a.png"), "x").unwrap();
+
+        let local = Paths::under(&base.join(DATA_DIR_NAME));
+        assert!(local.settings_file().starts_with(base.join(DATA_DIR_NAME)));
+        local.import_legacy(&legacy);
+        assert!(local.settings_file().is_file());
+        assert!(local.my_places_file().is_file());
+        assert!(local.icons_dir().join("a.png").is_file());
+
+        // Never overwrites existing local settings.
+        std::fs::write(local.settings_file(), "local").unwrap();
+        local.import_legacy(&legacy);
+        assert_eq!(
+            std::fs::read_to_string(local.settings_file()).unwrap(),
+            "local"
+        );
     }
 }

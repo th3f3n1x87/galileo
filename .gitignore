@@ -5,4 +5,16 @@
 /.idea
 /.vscode
 *.log
-/dist
+
+# Local user data: settings (with API keys), places, icons, tile cache
+galileo-data/
+
+# Credentials and secrets: never commit
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.toml

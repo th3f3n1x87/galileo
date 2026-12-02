@@ -115,11 +115,20 @@ Dettagli in [architettura](docs/ARCHITECTURE.md).
 
 ## Dati e file
 
-| Cosa | Windows |
+Galileo è **portabile**: tutti i dati restano in una cartella `galileo-data` accanto a `galileo.exe`. Non scrive nel profilo utente né nel registro. Per spostare o fare il backup di tutto basta copiare la cartella del programma.
+
+| Cosa | Percorso |
 |---|---|
-| Impostazioni | `%APPDATA%\Galileo\config\settings.toml` |
-| I miei luoghi | `%APPDATA%\Galileo\data\myplaces.kml` |
-| Cache delle mappe | `%LOCALAPPDATA%\Galileo\cache\tiles` |
+| Impostazioni (comprese le chiavi API) | `galileo-data\config\settings.toml` |
+| Stato della finestra | `galileo-data\config\app.ron` |
+| I miei luoghi | `galileo-data\data\myplaces.kml` |
+| Icone importate | `galileo-data\data\icons\` |
+| Cache delle mappe | `galileo-data\cache\tiles\` |
+
+- Avviato dai sorgenti con `cargo run`, Galileo usa `galileo-data` nella radice del repository. La cartella è esclusa da git, come i file di credenziali (`.env`, chiavi, `secrets*.toml`): non finisce mai su GitHub.
+- La variabile d'ambiente `GALILEO_HOME` sceglie un'altra cartella.
+- Se la cartella del programma non è scrivibile (per esempio in `C:\Program Files`), Galileo ripiega su `%APPDATA%\Galileo` e `%LOCALAPPDATA%\Galileo`.
+- Al primo avvio importa impostazioni, luoghi e icone dalle cartelle di sistema usate dalla v0.1.x. I file originali restano dove sono.
 
 ## Contribuire
 
