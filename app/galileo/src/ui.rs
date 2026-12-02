@@ -573,7 +573,11 @@ impl GalileoApp {
                 ui.label(self.attribution());
                 ui.label("Ricerca: © OpenStreetMap contributors (Nominatim)");
                 ui.separator();
-                ui.label("© 2026 th3f3n1x87. Tutti i diritti riservati.");
+                ui.label("© 2026 th3f3n1x87 · Software libero, licenza GNU GPL v3 o successiva.");
+                ui.hyperlink_to(
+                    "github.com/th3f3n1x87/galileo",
+                    env!("CARGO_PKG_REPOSITORY"),
+                );
             });
         self.show_about = about;
         let mut sc = self.show_shortcuts;
